@@ -40,6 +40,23 @@ test('поворот вокруг центра и у стены', () => {
   assert.ok(G.validate(atWall, room, []).some((x) => x.type === 'wall'));
 });
 
+test('четыре поворота по кругу, центр на месте', () => {
+  let it = item({ x: 100, y: 100 });
+  const rots = [];
+  for (let i = 0; i < 4; i++) {
+    it = G.rotate(it);
+    rots.push(it.rot);
+  }
+  assert.deepEqual(rots, [90, 180, 270, 0]);
+  assert.deepEqual([it.x, it.y], [100, 100]);
+  assert.deepEqual(G.footprint(item({ rot: 180 })), { x: 0, y: 0, w: 100, l: 50 });
+  assert.deepEqual(G.footprint(item({ rot: 270 })), { x: 0, y: 0, w: 50, l: 100 });
+});
+
+test('findPlace сохраняет разворот на 180, если помещается', () => {
+  assert.equal(G.findPlace(item({ rot: 180, x: -10 }), room, []).rot, 180);
+});
+
 test('findPlace в пустой комнате', () => {
   assert.deepEqual(G.findPlace(item({ x: -50 }), room, []), { ok: true, x: 0, y: 0, rot: 0 });
 });

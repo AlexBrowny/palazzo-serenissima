@@ -114,6 +114,8 @@ function createPlanner(canvas, hooks) {
     // Метка «передней» стороны: показывает, как предмет повёрнут
     ctx.fillStyle = bad ? COLORS.badStroke : COLORS.itemStroke;
     if (item.rot === 90) ctx.fillRect(x + w - 4, y + 2, 2, h - 4);
+    else if (item.rot === 180) ctx.fillRect(x + 2, y + 2, w - 4, 2);
+    else if (item.rot === 270) ctx.fillRect(x + 2, y + 2, 2, h - 4);
     else ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
 
     // Подпись, если хватает места

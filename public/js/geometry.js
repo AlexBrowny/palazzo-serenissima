@@ -1,5 +1,6 @@
 // Чистая геометрия планировщика: без DOM, работает в браузере и в Node.
-// Все размеры в сантиметрах. Предмет: { id, name, w, l, h, x, y, rot }, rot = 0 | 90.
+// Все размеры в сантиметрах. Предмет: { id, name, w, l, h, x, y, rot }, rot = 0 | 90 | 180 | 270.
+// rot — куда смотрит перед предмета: 0 — вниз по плану, 90 — вправо, 180 — вверх, 270 — влево.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Geometry = factory();
@@ -8,7 +9,7 @@
 
   // Прямоугольник, который предмет занимает на плане, с учётом поворота.
   function footprint(item) {
-    const turned = item.rot === 90;
+    const turned = item.rot === 90 || item.rot === 270;
     return {
       x: item.x,
       y: item.y,
@@ -40,12 +41,13 @@
     return reasons;
   }
 
-  // Поворот на 90° вокруг центра, координаты округляются до 1 см.
+  // Поворот на 90° по часовой стрелке вокруг центра: 0 → 90 → 180 → 270 → 0.
+  // Координаты округляются до 1 см.
   function rotate(item) {
     const f = footprint(item);
     const cx = f.x + f.w / 2;
     const cy = f.y + f.l / 2;
-    const rot = item.rot === 90 ? 0 : 90;
+    const rot = ((item.rot || 0) + 90) % 360;
     const nf = footprint({ ...item, rot });
     return { ...item, rot, x: Math.round(cx - nf.w / 2), y: Math.round(cy - nf.l / 2) };
   }
@@ -56,7 +58,9 @@
   function searchPosition(item, room, others) {
     if (item.h > room.height) return null;
     const rest = (others || []).filter((o) => o.id !== item.id).map(footprint);
-    const rotations = item.rot === 90 ? [90, 0] : [0, 90];
+    // Сначала текущий поворот, потом соседний: двух хватает, у 180 и 270 те же габариты
+    const current = item.rot || 0;
+    const rotations = [current, (current + 90) % 360];
 
     for (const rot of rotations) {
       const f = footprint({ ...item, rot });

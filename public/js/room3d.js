@@ -109,7 +109,8 @@ function buildFurniture(item, source, yaw, bad) {
   const f = Geometry.footprint(item);
   const outer = new THREE.Group();
   outer.add(centered);
-  outer.rotation.y = item.rot === 90 ? Math.PI / 2 : 0;
+  // перед модели смотрит в +Z (вниз по плану); +90° по Y разворачивает его в +X (вправо)
+  outer.rotation.y = THREE.MathUtils.degToRad(item.rot || 0);
   outer.position.set((f.x + f.w / 2) * M, 0, (f.y + f.l / 2) * M);
   outer.userData.item = item;
 
