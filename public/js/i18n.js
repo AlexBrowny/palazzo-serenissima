@@ -52,6 +52,7 @@ const I18N = {
     tooTall: 'Вы выше комнаты: глаза на {eye} см, потолок {room} см. Камера опущена под потолок.',
     badHeight: 'Рост должен быть целым числом от 100 до 230 см',
     noSpawn: 'Негде встать: вся комната занята мебелью',
+    previewHint: 'Тяните мышью — вращать, колесо — приблизить, правая кнопка — сдвинуть',
   },
   uz: {
     title: 'Buyurtma mebel: xona rejasi',
@@ -105,6 +106,7 @@ const I18N = {
     tooTall: "Siz xonadan balandsiz: ko'z {eye} sm, shift {room} sm. Kamera shift ostiga tushirildi.",
     badHeight: "Bo'y 100 dan 230 sm gacha butun son bo'lishi kerak",
     noSpawn: "Turishga joy yo'q: butun xona mebel bilan band",
+    previewHint: "Sichqoncha bilan torting — aylantirish, g'ildirak — yaqinlashtirish, o'ng tugma — surish",
   },
 };
 

@@ -130,9 +130,15 @@
     $('deleteBtn').disabled = !has;
   }
 
+  // Сообщить 3D-просмотру (room3d.js), что план изменился
+  function notify3d() {
+    if (window.onPlannerChange) window.onPlannerChange();
+  }
+
   function render() {
     renderList();
     planner.draw();
+    notify3d();
   }
 
   // ---------- Действия ----------
@@ -253,6 +259,7 @@
       say(() => ({ kind: 'ok', text: t('placedOk', { name: nameOf(item), x: item.x, y: item.y }) }));
     }
     renderList();
+    notify3d();
   }
 
   function drop(id) {
@@ -271,6 +278,7 @@
 
   // Для 3D-комнаты (room3d.js): копия текущего состояния и вывод сообщения
   window.PlannerState = () => JSON.parse(JSON.stringify(state));
+  window.PlannerView = () => ({ ...window.PlannerState(), selectedId });
   window.PlannerSay = (kind, key, params) => say(() => ({ kind, text: t(key, params) }));
 
   // ---------- Запуск ----------

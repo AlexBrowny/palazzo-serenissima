@@ -58,8 +58,20 @@
     </aside>
 
     <section class="stage">
-      <div id="message" class="message" role="status" aria-live="polite"></div>
-      <div class="canvasWrap"><canvas id="plan"></canvas></div>
+      <div class="stageBar">
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+        <div class="viewToggle" id="viewToggle" role="group" aria-label="2D / 3D">
+          <button type="button" data-view="2d">2D</button>
+          <button type="button" data-view="split">2D + 3D</button>
+        </div>
+      </div>
+      <div class="views split" id="views">
+        <div class="canvasWrap"><canvas id="plan"></canvas></div>
+        <div class="canvasWrap previewWrap">
+          <canvas id="preview3d"></canvas>
+          <span class="previewHint" data-i18n="previewHint">Тяните мышью — вращать, колесо — приблизить</span>
+        </div>
+      </div>
       <p class="hint" data-i18n="hint">Перетащите мебель мышью. R — поворот, Delete — удалить.</p>
     </section>
   </main>
