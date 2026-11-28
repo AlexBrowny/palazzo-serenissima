@@ -269,6 +269,10 @@
     render();
   }
 
+  // Для 3D-комнаты (room3d.js): копия текущего состояния и вывод сообщения
+  window.PlannerState = () => JSON.parse(JSON.stringify(state));
+  window.PlannerSay = (kind, key, params) => say(() => ({ kind, text: t(key, params) }));
+
   // ---------- Запуск ----------
   load();
   setLang(state.lang);
@@ -309,7 +313,8 @@
   );
 
   document.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, select, textarea')) return;
+    if (document.documentElement.classList.contains('in3d')) return; // в 3D свои клавиши
+    if (e.target.closest && e.target.closest('input, select, textarea')) return;
     if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') { e.preventDefault(); rotateSelected(); }
     if (e.key === 'Delete') { e.preventDefault(); deleteSelected(); }
   });
