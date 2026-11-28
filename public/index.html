@@ -39,6 +39,14 @@
       </section>
 
       <section class="card">
+        <h2 data-i18n="walkTitle">Прогулка по комнате</h2>
+        <div class="grid3">
+          <label><span data-i18n="userHeight">Ваш рост, см</span><input id="userHeight" type="number" min="100" max="230" step="1"></label>
+          <button type="button" class="btn primary enter3d" id="enter3d" data-i18n="enter3d">Войти в комнату 3D</button>
+        </div>
+      </section>
+
+      <section class="card">
         <h2 data-i18n="placed">Мебель в комнате</h2>
         <ul id="itemList" class="items"></ul>
         <div class="actions">
@@ -56,9 +64,36 @@
     </section>
   </main>
 
+  <div id="scene3d" class="scene3d" hidden>
+    <canvas id="canvas3d"></canvas>
+    <div class="crosshair"></div>
+    <div id="hud3d" class="hud3d">
+      <div class="hudCard">
+        <h2 data-i18n="hudTitle">Комната в 3D</h2>
+        <p data-i18n="hudHelp">Кликните, чтобы начать.</p>
+        <p id="hudInfo" class="hudInfo"></p>
+        <p id="hudWarn" class="hudWarn"></p>
+        <div class="hudButtons">
+          <button type="button" class="btn primary" id="start3d" data-i18n="hudStart">Начать</button>
+          <button type="button" class="btn" id="exit3d" data-i18n="exit3d">Выйти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
   <script src="js/i18n.js"></script>
   <script src="js/geometry.js"></script>
+  <script src="js/walk.js"></script>
   <script src="js/planner.js"></script>
   <script src="js/app.js"></script>
+  <script type="module" src="js/room3d.js"></script>
 </body>
 </html>

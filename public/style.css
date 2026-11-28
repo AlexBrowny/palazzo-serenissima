@@ -144,6 +144,57 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1
 
 .hint { margin: 0; font-size: 12px; color: var(--muted); }
 
+[hidden] { display: none !important; }
+
+.enter3d { grid-column: 2 / -1; align-self: end; }
+
+/* 3D-комната на весь экран */
+html.in3d, html.in3d body { overflow: hidden; }
+.scene3d {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #1c1f24;
+}
+#canvas3d { display: block; width: 100%; height: 100%; }
+
+.crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .4);
+  display: none;
+}
+.scene3d.locked .crosshair { display: block; }
+
+.hud3d {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 18, 16, .45);
+}
+.hudCard {
+  max-width: 440px;
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
+}
+.hudCard h2 { margin: 0 0 8px; font-size: 18px; }
+.hudCard p { margin: 0 0 10px; }
+.hudInfo { color: var(--muted); font-size: 13px; }
+.hudWarn { color: var(--danger); font-size: 13px; }
+.hudWarn:empty, .hudInfo:empty { display: none; }
+.hudButtons { display: flex; gap: 8px; }
+
 @media (max-width: 800px) {
   .layout { grid-template-columns: 1fr; padding: 12px 16px; }
   .canvasWrap { min-height: 360px; }
