@@ -1,0 +1,10 @@
+[
+  { "type": "bed",      "name": { "ru": "Кровать",  "uz": "Karavot" },  "w": 160, "l": 200, "h": 45 },
+  { "type": "wardrobe", "name": { "ru": "Шкаф",     "uz": "Shkaf" },    "w": 120, "l": 60,  "h": 220 },
+  { "type": "sofa",     "name": { "ru": "Диван",    "uz": "Divan" },    "w": 200, "l": 90,  "h": 85 },
+  { "type": "table",    "name": { "ru": "Стол",     "uz": "Stol" },     "w": 120, "l": 70,  "h": 75 },
+  { "type": "chair",    "name": { "ru": "Стул",     "uz": "Stul" },     "w": 45,  "l": 45,  "h": 90 },
+  { "type": "bedside",  "name": { "ru": "Тумба",    "uz": "Tumba" },    "w": 50,  "l": 40,  "h": 55 },
+  { "type": "dresser",  "name": { "ru": "Комод",    "uz": "Komod" },    "w": 100, "l": 45,  "h": 85 },
+  { "type": "shelf",    "name": { "ru": "Стеллаж",  "uz": "Javon" },    "w": 80,  "l": 35,  "h": 180 }
+]
