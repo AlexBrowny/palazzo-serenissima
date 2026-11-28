@@ -7,6 +7,8 @@ const PORT = process.env.PORT || 3000;
 const CATALOG = path.join(__dirname, 'catalog.json');
 
 app.use(express.static(path.join(__dirname, 'public')));
+// Three.js из локального node_modules: без CDN и интернета
+app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
 
 app.get('/api/catalog', (req, res) => {
   fs.readFile(CATALOG, 'utf8', (err, text) => {
