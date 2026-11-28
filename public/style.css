@@ -1,0 +1,152 @@
+:root {
+  --bg: #f4f1ec;
+  --card: #ffffff;
+  --text: #2b2723;
+  --muted: #7a726a;
+  --line: #e2dcd3;
+  --accent: #2f6fdf;
+  --accent-text: #ffffff;
+  --danger: #d33a3a;
+  --danger-bg: #fdecec;
+  --ok: #2e8b57;
+  --ok-bg: #eaf6ef;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.top h1 { font-size: 18px; margin: 0; font-weight: 600; }
+
+.lang { display: flex; gap: 4px; }
+.lang button {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.lang button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
+
+.panel { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.card h2 { font-size: 15px; margin: 0 0 10px; font-weight: 600; }
+
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wide { grid-column: 1 / -1; }
+
+label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+
+input, select {
+  font: inherit;
+  color: var(--text);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  width: 100%;
+  min-width: 0;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.btn {
+  font: inherit;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #faf8f5;
+  color: var(--text);
+  cursor: pointer;
+}
+.btn:hover { background: #f0ece6; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn:disabled { opacity: .45; cursor: default; }
+
+.items { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.items li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.items li:hover { background: #f6f3ef; }
+.items li.selected { border-color: var(--accent); background: #eef3fd; }
+.items li.empty { color: var(--muted); cursor: default; }
+.items .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+.items li.bad .dot { background: var(--danger); }
+.items .size { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.stage { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+
+.message {
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.message.error { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+.message.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+
+.canvasWrap {
+  flex: 1;
+  min-height: 320px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+#plan { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.hint { margin: 0; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; padding: 12px 16px; }
+  .canvasWrap { min-height: 360px; }
+  .top { padding: 10px 16px; }
+  .top h1 { font-size: 15px; }
+}

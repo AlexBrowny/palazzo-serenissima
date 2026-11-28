@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Планировщик комнаты</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 data-i18n="title">Мебель на заказ: планировщик комнаты</h1>
+    <div class="lang" role="group" aria-label="Язык / Til">
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="uz">UZ</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel">
+      <section class="card">
+        <h2 data-i18n="room">Комната</h2>
+        <form id="roomForm" class="grid3">
+          <label><span data-i18n="width">Ширина, см</span><input name="width" type="number" min="1" step="1" required></label>
+          <label><span data-i18n="length">Длина, см</span><input name="length" type="number" min="1" step="1" required></label>
+          <label><span data-i18n="height">Высота, см</span><input name="height" type="number" min="1" step="1" required></label>
+          <button type="submit" class="btn wide" data-i18n="apply">Применить</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="addFurniture">Добавить мебель</h2>
+        <form id="addForm" class="grid3">
+          <label class="wide"><span data-i18n="item">Предмет</span><select name="type" id="catalogSelect"></select></label>
+          <label><span data-i18n="width">Ширина, см</span><input name="w" type="number" min="1" step="1" required></label>
+          <label><span data-i18n="length">Длина, см</span><input name="l" type="number" min="1" step="1" required></label>
+          <label><span data-i18n="height">Высота, см</span><input name="h" type="number" min="1" step="1" required></label>
+          <button type="submit" class="btn primary wide" data-i18n="add">Добавить</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="placed">Мебель в комнате</h2>
+        <ul id="itemList" class="items"></ul>
+        <div class="actions">
+          <button type="button" class="btn" id="rotateBtn" data-i18n="rotate">Повернуть 90°</button>
+          <button type="button" class="btn primary" id="findBtn" data-i18n="find">Найти место</button>
+          <button type="button" class="btn danger" id="deleteBtn" data-i18n="delete">Удалить</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div id="message" class="message" role="status" aria-live="polite"></div>
+      <div class="canvasWrap"><canvas id="plan"></canvas></div>
+      <p class="hint" data-i18n="hint">Перетащите мебель мышью. R — поворот, Delete — удалить.</p>
+    </section>
+  </main>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/planner.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
