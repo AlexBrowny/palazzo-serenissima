@@ -1,10 +1,10 @@
 [
-  { "type": "bed",      "name": { "ru": "Кровать",  "uz": "Karavot" },  "w": 160, "l": 200, "h": 45 },
-  { "type": "wardrobe", "name": { "ru": "Шкаф",     "uz": "Shkaf" },    "w": 120, "l": 60,  "h": 220 },
-  { "type": "sofa",     "name": { "ru": "Диван",    "uz": "Divan" },    "w": 200, "l": 90,  "h": 85 },
-  { "type": "table",    "name": { "ru": "Стол",     "uz": "Stol" },     "w": 120, "l": 70,  "h": 75 },
-  { "type": "chair",    "name": { "ru": "Стул",     "uz": "Stul" },     "w": 45,  "l": 45,  "h": 90 },
-  { "type": "bedside",  "name": { "ru": "Тумба",    "uz": "Tumba" },    "w": 50,  "l": 40,  "h": 55 },
-  { "type": "dresser",  "name": { "ru": "Комод",    "uz": "Komod" },    "w": 100, "l": 45,  "h": 85 },
-  { "type": "shelf",    "name": { "ru": "Стеллаж",  "uz": "Javon" },    "w": 80,  "l": 35,  "h": 180 }
+  { "type": "bed",      "name": { "ru": "Кровать",  "uz": "Karavot" },  "w": 160, "l": 200, "h": 45,  "model": "bedDouble.glb",           "yaw": 0 },
+  { "type": "wardrobe", "name": { "ru": "Шкаф",     "uz": "Shkaf" },    "w": 120, "l": 60,  "h": 220, "model": "bookcaseClosedDoors.glb", "yaw": 0 },
+  { "type": "sofa",     "name": { "ru": "Диван",    "uz": "Divan" },    "w": 200, "l": 90,  "h": 85,  "model": "loungeSofa.glb",          "yaw": 0 },
+  { "type": "table",    "name": { "ru": "Стол",     "uz": "Stol" },     "w": 120, "l": 70,  "h": 75,  "model": "table.glb",               "yaw": 0 },
+  { "type": "chair",    "name": { "ru": "Стул",     "uz": "Stul" },     "w": 45,  "l": 45,  "h": 90,  "model": "chairCushion.glb",        "yaw": 0 },
+  { "type": "bedside",  "name": { "ru": "Тумба",    "uz": "Tumba" },    "w": 50,  "l": 40,  "h": 55,  "model": "sideTableDrawers.glb",    "yaw": 0 },
+  { "type": "dresser",  "name": { "ru": "Комод",    "uz": "Komod" },    "w": 100, "l": 45,  "h": 85,  "model": "cabinetBedDrawer.glb",    "yaw": 0 },
+  { "type": "shelf",    "name": { "ru": "Стеллаж",  "uz": "Javon" },    "w": 80,  "l": 35,  "h": 180, "model": "bookcaseOpen.glb",        "yaw": 0 }
 ]
