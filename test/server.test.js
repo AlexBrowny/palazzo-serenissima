@@ -64,3 +64,29 @@ test('/api/catalog работает как раньше', async () => {
   assert.equal(status, 200);
   assert.ok(body.some((c) => c.type === 'bed') && body.some((c) => c.type === 'bathtub'));
 });
+
+test('/api/apartments/:id?variant=: другой вариант — другая расстановка, тот же — та же', async () => {
+  const a = (await get('/api/apartments/07-03?variant=1')).body;
+  const a2 = (await get('/api/apartments/07-03?variant=1')).body;
+  const b = (await get('/api/apartments/07-03?variant=2')).body;
+  assert.deepEqual(a.items, a2.items);
+  assert.notDeepEqual(a.items.map((i) => [i.type, i.x, i.y]), b.items.map((i) => [i.type, i.x, i.y]));
+  assert.equal(a.variant, 1);
+  assert.equal((await get('/api/apartments/07-03')).body.variant, 0);
+});
+
+test('/api/floors/:n?items=1: мебель квартир этажа', async () => {
+  const plain = (await get('/api/floors/5')).body;
+  assert.equal(plain.flats[0].items, undefined);
+  const full = (await get('/api/floors/5?items=1')).body;
+  assert.ok(full.flats.every((f) => f.items.length > 8));
+  assert.equal(full.ceiling, 300);
+});
+
+test('/api/parking?variant=: машины меняются, парковка стыкуется с ядром дома', async () => {
+  const a = (await get('/api/parking?variant=11')).body;
+  const b = (await get('/api/parking?variant=12')).body;
+  assert.notDeepEqual(a.cars.map((c) => c.spot + c.model), b.cars.map((c) => c.spot + c.model));
+  assert.ok(a.cars.every((c) => c.name && c.kind && c.height));
+  assert.equal(a.origin.y + a.lobby.y + a.lobby.l, 1100);
+});

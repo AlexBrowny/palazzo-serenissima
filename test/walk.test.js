@@ -61,3 +61,11 @@ test('игрок проходит в проём 80 см и упирается в
   for (let i = 0; i < 20; i++) q = W.collide(q, { dx: 0, dy: -10 }, room, wall);
   assert.equal(q.y, 140, 'у стены остановился: шаг в y = 130 вошёл бы в стену (до y = 112, радиус 20)');
 });
+
+test('область ходьбы со смещением: границы считаются от x0, y0', () => {
+  const area = { x0: 0, y0: -1000, width: 400, length: 1300 };
+  assert.deepEqual(W.collide({ x: 100, y: -980 }, { dx: 0, dy: -50 }, area, []), { x: 100, y: -980 });
+  assert.deepEqual(W.collide({ x: 100, y: -900 }, { dx: 0, dy: -50 }, area, []), { x: 100, y: -950 });
+  const p = W.spawnPoint(area, [], W.PLAYER_RADIUS, { x: 200, y: -500 });
+  assert.deepEqual(p, { x: 200, y: -500 });
+});
