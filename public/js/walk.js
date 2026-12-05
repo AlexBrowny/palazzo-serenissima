@@ -37,12 +37,12 @@
     return { x, y };
   }
 
-  // Где встать при входе: центр комнаты или ближайшая к нему свободная точка
-  // (перебор с шагом 10 см). null — встать негде.
-  function spawnPoint(room, items, r = PLAYER_RADIUS) {
+  // Где встать при входе: желаемая точка near (по умолчанию центр комнаты) или ближайшая
+  // к ней свободная точка (перебор с шагом 10 см). null — встать негде.
+  function spawnPoint(room, items, r = PLAYER_RADIUS, near = null) {
     const rects = items.map(Geometry.footprint);
-    const cx = room.width / 2;
-    const cy = room.length / 2;
+    const cx = near ? near.x : room.width / 2;
+    const cy = near ? near.y : room.length / 2;
     if (isFree(cx, cy, room, rects, r)) return { x: cx, y: cy };
 
     let best = null;

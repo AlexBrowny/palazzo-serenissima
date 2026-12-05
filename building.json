@@ -1,0 +1,26 @@
+{
+  "seed": "serenissima",
+  "name": { "ru": "Palazzo Serenissima", "uz": "Palazzo Serenissima" },
+  "tagline": {
+    "ru": "Резиденции в венецианском стиле: 16 этажей, подземный паркинг",
+    "uz": "Venetsiya uslubidagi rezidensiyalar: 16 qavat, yer osti avtoturargohi"
+  },
+  "floors": 16,
+  "lobbyFloors": 1,
+  "floorHeight": 330,
+  "ceiling": 300,
+  "plate": { "width": 5000, "depth": 2000, "flatDepth": 900, "corridor": 200, "coreX": 2000, "coreWidth": 600 },
+  "parking": {
+    "width": 7500,
+    "rowDepth": 500,
+    "aisle": 600,
+    "serviceDepth": 490,
+    "spotWidth": 250,
+    "columnEvery": 750,
+    "columnSize": 50,
+    "lobbyWidth": 600,
+    "rampLength": 600,
+    "ceiling": 260,
+    "occupancy": 0.4
+  }
+}

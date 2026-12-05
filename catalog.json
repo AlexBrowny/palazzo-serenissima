@@ -1,10 +1,15 @@
 [
-  { "type": "bed",      "name": { "ru": "Кровать",  "uz": "Karavot" },  "w": 160, "l": 200, "h": 45,  "model": "bedDouble.glb",           "yaw": 0 },
-  { "type": "wardrobe", "name": { "ru": "Шкаф",     "uz": "Shkaf" },    "w": 120, "l": 60,  "h": 220, "model": "bookcaseClosedDoors.glb", "yaw": 0 },
-  { "type": "sofa",     "name": { "ru": "Диван",    "uz": "Divan" },    "w": 200, "l": 90,  "h": 85,  "model": "loungeSofa.glb",          "yaw": 0 },
-  { "type": "table",    "name": { "ru": "Стол",     "uz": "Stol" },     "w": 120, "l": 70,  "h": 75,  "model": "table.glb",               "yaw": 0 },
-  { "type": "chair",    "name": { "ru": "Стул",     "uz": "Stul" },     "w": 45,  "l": 45,  "h": 90,  "model": "chairCushion.glb",        "yaw": 0 },
-  { "type": "bedside",  "name": { "ru": "Тумба",    "uz": "Tumba" },    "w": 50,  "l": 40,  "h": 55,  "model": "sideTableDrawers.glb",    "yaw": 0 },
-  { "type": "dresser",  "name": { "ru": "Комод",    "uz": "Komod" },    "w": 100, "l": 45,  "h": 85,  "model": "cabinetBedDrawer.glb",    "yaw": 0 },
-  { "type": "shelf",    "name": { "ru": "Стеллаж",  "uz": "Javon" },    "w": 80,  "l": 35,  "h": 180, "model": "bookcaseOpen.glb",        "yaw": 0 }
+  {"type": "bed", "name": {"ru": "Кровать", "uz": "Karavot"}, "w": 160, "l": 200, "h": 45, "model": "bedDouble.glb", "yaw": 0},
+  {"type": "wardrobe", "name": {"ru": "Шкаф", "uz": "Shkaf"}, "w": 120, "l": 60, "h": 220, "model": "bookcaseClosedDoors.glb", "yaw": 0},
+  {"type": "sofa", "name": {"ru": "Диван", "uz": "Divan"}, "w": 200, "l": 90, "h": 85, "model": "loungeSofa.glb", "yaw": 0},
+  {"type": "table", "name": {"ru": "Стол", "uz": "Stol"}, "w": 120, "l": 70, "h": 75, "model": "table.glb", "yaw": 0},
+  {"type": "chair", "name": {"ru": "Стул", "uz": "Stul"}, "w": 45, "l": 45, "h": 90, "model": "chairCushion.glb", "yaw": 0},
+  {"type": "bedside", "name": {"ru": "Тумба", "uz": "Tumba"}, "w": 50, "l": 40, "h": 55, "model": "sideTableDrawers.glb", "yaw": 0},
+  {"type": "dresser", "name": {"ru": "Комод", "uz": "Komod"}, "w": 100, "l": 45, "h": 85, "model": "cabinetBedDrawer.glb", "yaw": 0},
+  {"type": "shelf", "name": {"ru": "Стеллаж", "uz": "Javon"}, "w": 80, "l": 35, "h": 180, "model": "bookcaseOpen.glb", "yaw": 0},
+  {"type": "bathtub", "name": {"ru": "Ванна", "uz": "Vanna"}, "w": 170, "l": 75, "h": 55, "model": null, "color": "#f4f1ec", "yaw": 0},
+  {"type": "vanity", "name": {"ru": "Раковина с тумбой", "uz": "Rakovina"}, "w": 80, "l": 50, "h": 85, "model": null, "color": "#e6e0d6", "yaw": 0},
+  {"type": "toilet", "name": {"ru": "Унитаз", "uz": "Unitaz"}, "w": 40, "l": 65, "h": 75, "model": null, "color": "#f7f7f5", "yaw": 0},
+  {"type": "kitchenset", "name": {"ru": "Кухонный гарнитур", "uz": "Oshxona garniturasi"}, "w": 240, "l": 60, "h": 90, "model": null, "color": "#d9cdb8", "yaw": 0},
+  {"type": "fridge", "name": {"ru": "Холодильник", "uz": "Muzlatgich"}, "w": 70, "l": 70, "h": 185, "model": null, "color": "#cfd3d6", "yaw": 0}
 ]

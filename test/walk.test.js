@@ -39,3 +39,25 @@ test('встать негде', () => {
   const full = { id: 'f', w: 400, l: 300, h: 80, x: 0, y: 0, rot: 0 };
   assert.equal(W.spawnPoint(room, [full]), null);
 });
+
+test('появление у заданной точки', () => {
+  assert.deepEqual(W.spawnPoint(room, [], W.PLAYER_RADIUS, { x: 100, y: 110 }), { x: 100, y: 110 });
+  // точка внутри мебели — берётся ближайшая свободная
+  const block = { id: 'c', w: 100, l: 100, h: 80, x: 50, y: 60, rot: 0 };
+  const p = W.spawnPoint(room, [block], W.PLAYER_RADIUS, { x: 100, y: 110 });
+  assert.ok(p && !W.circleHitsRect(p.x, p.y, W.PLAYER_RADIUS, { x: 50, y: 60, w: 100, l: 100 }));
+});
+
+test('игрок проходит в проём 80 см и упирается в стену рядом', () => {
+  // стена y = 100..112 с проёмом x = 160..240
+  const wall = [
+    { id: 'a', x: 0, y: 100, w: 160, l: 12, h: 0, rot: 0 },
+    { id: 'b', x: 240, y: 100, w: 160, l: 12, h: 0, rot: 0 },
+  ];
+  let p = { x: 200, y: 150 };
+  for (let i = 0; i < 20; i++) p = W.collide(p, { dx: 0, dy: -10 }, room, wall);
+  assert.ok(p.y < 100, 'через проём прошёл');
+  let q = { x: 100, y: 150 };
+  for (let i = 0; i < 20; i++) q = W.collide(q, { dx: 0, dy: -10 }, room, wall);
+  assert.equal(q.y, 140, 'у стены остановился: шаг в y = 130 вошёл бы в стену (до y = 112, радиус 20)');
+});
