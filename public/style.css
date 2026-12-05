@@ -371,3 +371,18 @@ html.in3d, html.in3d body { overflow: hidden; }
 .views.stacked { grid-template-columns: 1fr; grid-template-rows: auto minmax(300px, 1fr); }
 .views.stacked > .canvasWrap:first-child { aspect-ratio: 3.4 / 1; min-height: 0; }
 .views.stacked .previewWrap { display: block; }
+
+/* Узкие экраны: страница растёт вниз, шапка переносится */
+@media (max-width: 800px) {
+  html, body { height: auto; min-height: 100%; }
+  .layout { flex: none; }
+  .panel { overflow: visible; }
+  .top { flex-wrap: wrap; gap: 6px 10px; }
+  .top .brand { font-size: 16px; }
+  .nav { order: 3; width: 100%; margin: 0; overflow-x: auto; }
+  .sceneWrap { min-height: 380px; }
+  .views.stacked { grid-template-rows: auto minmax(320px, 1fr); }
+  .views.stacked > .canvasWrap:first-child { aspect-ratio: 2.2 / 1; }
+  .floorPlan { min-width: 640px; }
+  .floorLayout .stage { overflow-x: auto; }
+}
