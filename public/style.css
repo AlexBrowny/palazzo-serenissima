@@ -11,6 +11,7 @@
   --ok: #2e8b57;
   --ok-bg: #eaf6ef;
   --radius: 10px;
+  --gold: #b4863a;
 }
 
 * { box-sizing: border-box; }
@@ -281,3 +282,62 @@ html.in3d, html.in3d body { overflow: hidden; }
 .roomList .arr { font-size: 12px; color: var(--accent); cursor: pointer; text-decoration: none; white-space: nowrap; }
 .roomList .arr:hover { text-decoration: underline; }
 .canvasWrap canvas { display: block; width: 100%; height: 100%; }
+
+/* Страница этажа */
+.floorLayout .stage { min-width: 0; }
+.filter { margin: 4px 0 8px; }
+.filter button { flex: 1; }
+.floorPicker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.floorPicker a {
+  text-align: center;
+  padding: 5px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+  background: #fff;
+}
+.floorPicker a:hover { background: #f6efe0; }
+.floorPicker a.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+.floorPlan {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  background: #f6efdf;
+  border: 3px double var(--gold);
+  border-radius: 4px;
+}
+.fpCorridor, .fpCore { position: absolute; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; }
+.fpCorridor {
+  background:
+    repeating-linear-gradient(90deg, rgba(180, 134, 58, .12) 0 1px, transparent 1px 28px),
+    #ece2cc;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+}
+.fpCore { background: #e3d7bd; border: 2px solid #3b2f27; flex-direction: column; gap: 6px; }
+.fpCore .lift { padding: 4px 14px; border: 1px solid #3b2f27; background: #f6efdf; }
+.fpCore .stairs { opacity: .8; }
+.fpFlat { position: absolute; display: block; overflow: hidden; transition: opacity .15s, box-shadow .15s; }
+.fpFlat canvas { display: block; width: 100%; height: 100%; }
+.fpFlat:hover { z-index: 2; box-shadow: 0 0 0 3px var(--gold), 0 6px 18px rgba(0, 0, 0, .25); }
+.fpFlat.dim { opacity: .22; }
+.fpLabel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(247, 240, 225, .92);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  padding: 2px 8px;
+  text-align: center;
+  line-height: 1.15;
+  pointer-events: none;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  white-space: nowrap;
+}
+.fpLabel b { display: block; font-size: clamp(11px, 1.6vw, 18px); color: var(--text); }
+.fpLabel i { display: block; font-style: normal; font-size: clamp(9px, 1vw, 12px); color: var(--muted); }
+.lobbyCard { max-width: 560px; }

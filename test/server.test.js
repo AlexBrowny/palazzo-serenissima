@@ -43,6 +43,16 @@ test('/api/apartments/:id: неизвестная квартира — 404', asy
   assert.ok(body.error);
 });
 
+test('/api/floors/:n: квартиры этажа с планировками', async () => {
+  const { status, body } = await get('/api/floors/7');
+  assert.equal(status, 200);
+  assert.equal(body.floor.n, 7);
+  assert.equal(body.flats.length, body.floor.flats.length);
+  assert.ok(body.flats.every((f) => f.layout.rooms.length >= 6));
+  assert.equal((await get('/api/floors/99')).status, 404);
+  assert.equal((await get('/api/floors/1')).body.flats.length, 0);
+});
+
 test('/api/parking: места, колонны, холл', async () => {
   const { status, body } = await get('/api/parking');
   assert.equal(status, 200);

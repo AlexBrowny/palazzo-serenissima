@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru" data-title="floorPageTitle" data-page="house">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Этаж</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="topbar"></header>
+
+  <main class="layout floorLayout">
+    <aside class="panel">
+      <section class="card">
+        <nav class="crumbs"><a href="/" data-i18n="navHouse">Дом</a></nav>
+        <h1 class="aptTitle" id="floorTitle"></h1>
+        <p class="aptSub" id="floorSub"></p>
+        <div class="viewToggle filter" id="filter" role="group">
+          <button type="button" data-rooms="0" data-i18n="filterAll">Все</button>
+          <button type="button" data-rooms="1">1</button>
+          <button type="button" data-rooms="2">2</button>
+          <button type="button" data-rooms="3">3</button>
+        </div>
+        <p class="hint" data-i18n="floorHint">Нажмите на квартиру, чтобы открыть её. Стрелки ↑ ↓ — другой этаж.</p>
+      </section>
+      <section class="card">
+        <h2 data-i18n="floorsTitle">Этажи</h2>
+        <div class="floorPicker" id="floorPicker"></div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div id="floorPlan" class="floorPlan" hidden></div>
+      <div id="lobby" class="card lobbyCard" hidden>
+        <h2 data-i18n="lobbyTitle">Лобби</h2>
+        <p data-i18n="lobbyText">Первый этаж — парадное лобби с аркадой, консьержем и лифтами на жилые этажи. Квартиры начинаются со второго этажа.</p>
+        <a class="btn primary" href="/floor.html?f=2" data-i18n="toFloor2">К жилым этажам</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/plan2d.js"></script>
+  <script src="js/floor.js"></script>
+</body>
+</html>

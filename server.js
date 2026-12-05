@@ -44,6 +44,16 @@ app.get('/api/apartments/:id', (req, res) => {
   res.json({ flat, layout, items: furnitureCache.get(flat.id), ceiling: config.ceiling });
 });
 
+// Этаж: квартиры с планировками (без мебели)
+app.get('/api/floors/:n', (req, res) => {
+  const floor = building.floors.find((f) => String(f.n) === req.params.n);
+  if (!floor) return res.status(404).json({ error: 'floor not found' });
+  res.json({
+    floor,
+    flats: floor.flats.map((id) => ({ flat: building.flat(id), layout: building.layoutOf(id) })),
+  });
+});
+
 app.get('/api/parking', (req, res) => {
   res.json(parking);
 });
