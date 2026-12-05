@@ -121,6 +121,59 @@ const MAKERS = {
       g.fill();
     }
   }),
+  // рустованный камень цоколя: ряды тёсаных блоков
+  rustic: () => canvasTexture(512, (g, S) => {
+    const rnd = window.RNG.create('rustic');
+    const rows = 8;
+    const rh = S / rows;
+    for (let r = 0; r < rows; r++) {
+      let x = -(r % 2) * 64;
+      while (x < S) {
+        const bw = 110 + rnd.int(0, 60);
+        const v = 200 + rnd.int(-14, 10);
+        g.fillStyle = `rgb(${v}, ${v - 6}, ${v - 20})`;
+        g.fillRect(x + 2, r * rh + 2, bw - 4, rh - 4);
+        g.fillStyle = 'rgba(255,255,255,0.18)';
+        g.fillRect(x + 2, r * rh + 2, bw - 4, 4);
+        g.fillStyle = 'rgba(60,45,30,0.5)';
+        g.fillRect(x, r * rh, bw, 2);
+        g.fillRect(x, r * rh, 2, rh);
+        x += bw;
+      }
+    }
+  }),
+
+  // мостовая площади: серая трахитовая плитка, белые каменные полосы
+  paving: () => canvasTexture(512, (g, S) => {
+    const rnd = window.RNG.create('paving');
+    g.fillStyle = '#948f87';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) {
+      const v = 120 + rnd.int(-18, 18);
+      g.fillStyle = `rgba(${v}, ${v - 3}, ${v - 9}, 0.35)`;
+      g.fillRect(rnd.next() * S, rnd.next() * S, 4 + rnd.int(0, 9), 3 + rnd.int(0, 6));
+    }
+    g.strokeStyle = '#e9e5db';
+    g.lineWidth = 7;
+    for (let k = -2; k <= 2; k++) {
+      g.beginPath(); g.moveTo(k * S / 2, 0); g.lineTo(k * S / 2 + S, S); g.stroke();
+      g.beginPath(); g.moveTo(k * S / 2 + S, 0); g.lineTo(k * S / 2, S); g.stroke();
+    }
+  }),
+
+  // вода лагуны
+  water: () => canvasTexture(512, (g, S) => {
+    const rnd = window.RNG.create('water');
+    g.fillStyle = '#4e8d98';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 520; i++) {
+      g.fillStyle = `rgba(${rnd.chance(0.5) ? '255,255,255' : '20,60,80'},${0.05 + rnd.next() * 0.09})`;
+      const w = 14 + rnd.next() * 50;
+      const x = rnd.next() * S;
+      const y = rnd.next() * S;
+      wrapDraw(S, x, y, w, (px, py) => g.fillRect(px, py, w, 2));
+    }
+  }),
 };
 
 // stucco veneziano: пятнистая лощёная штукатурка заданного цвета
@@ -179,6 +232,9 @@ export function material(key) {
   else if (key === 'terrazzo') m = new THREE.MeshStandardMaterial({ map: texture('terrazzo'), roughness: 0.35 });
   else if (key === 'herringbone') m = new THREE.MeshStandardMaterial({ map: texture('herringbone'), roughness: 0.5 });
   else if (key === 'marble') m = new THREE.MeshStandardMaterial({ map: texture('marble'), roughness: 0.2 });
+  else if (key === 'rustic') m = new THREE.MeshStandardMaterial({ map: texture('rustic'), roughness: 0.85 });
+  else if (key === 'paving') m = new THREE.MeshStandardMaterial({ map: texture('paving'), roughness: 0.9 });
+  else if (key === 'water') m = new THREE.MeshStandardMaterial({ map: texture('water'), roughness: 0.18, metalness: 0.1 });
   else if (key === 'stone') m = new THREE.MeshStandardMaterial({ color: 0xf1ebdf, roughness: 0.7 });
   else if (key === 'plaster') m = new THREE.MeshStandardMaterial({ color: 0xfaf6ee, roughness: 0.9 });
   else if (key === 'wood') m = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.55 });
@@ -203,7 +259,7 @@ export function scaleUV(geometry, su, sv) {
 
 // ---------- Стрельчатые арки и проёмы ----------
 // Контур арки в метрах: низ y0, центр cx, ширина w, высота h, где начинается изгиб spring
-function archContour(target, cx, y0, w, h, spring) {
+export function archContour(target, cx, y0, w, h, spring) {
   const x0 = cx - w / 2;
   const x1 = cx + w / 2;
   const rise = h - spring;
@@ -237,7 +293,7 @@ function archNotch(shape, cx, w, h, spring) {
 }
 
 // Контур точек замкнутой фигуры без повторяющейся последней точки
-const pts = (contour) => {
+export const pts = (contour) => {
   const p = contour.getPoints(24);
   if (p.length > 1 && p[0].distanceTo(p[p.length - 1]) < 1e-9) p.pop();
   return p;

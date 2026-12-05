@@ -341,3 +341,27 @@ html.in3d, html.in3d body { overflow: hidden; }
 .fpLabel b { display: block; font-size: clamp(11px, 1.6vw, 18px); color: var(--text); }
 .fpLabel i { display: block; font-style: normal; font-size: clamp(9px, 1vw, 12px); color: var(--muted); }
 .lobbyCard { max-width: 560px; }
+
+/* Главная */
+.hero .wideBtn { display: block; text-align: center; text-decoration: none; margin-top: 4px; }
+.sceneWrap { position: relative; flex: 1; min-height: 420px; }
+.sceneWrap canvas { cursor: grab; touch-action: none; }
+.hoverInfo {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(247, 240, 225, .95);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  padding: 3px 9px;
+  font-size: 13px;
+  white-space: nowrap;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+.floorRows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; max-height: 360px; overflow-y: auto; }
+.floorRows a { display: flex; gap: 10px; align-items: baseline; padding: 4px 6px; border-radius: 5px; color: var(--text); text-decoration: none; font-size: 14px; }
+.floorRows a:hover { background: #f3ead6; }
+.floorRows b { width: 22px; text-align: right; color: var(--accent); }
+.floorRows .nm { flex: 1; }
+.floorRows .cnt { color: var(--muted); font-size: 12px; }
+.floorRows li.dim { opacity: .35; }
+.homeLayout.noGl { grid-template-columns: 1fr; }

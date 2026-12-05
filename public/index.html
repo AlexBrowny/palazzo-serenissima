@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru" data-title="houseTitle" data-page="house">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palazzo Serenissima</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="topbar"></header>
+
+  <main class="layout homeLayout">
+    <aside class="panel">
+      <section class="card hero">
+        <h1 class="aptTitle" id="heroName">Palazzo Serenissima</h1>
+        <p class="aptSub" id="heroTag"></p>
+        <dl class="facts" id="heroFacts"></dl>
+        <a class="btn primary wideBtn" href="/parking.html" data-i18n="toParking">Подземная парковка</a>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="findFlat">Подобрать квартиру</h2>
+        <div class="viewToggle filter" id="filter" role="group">
+          <button type="button" data-rooms="0" data-i18n="filterAll">Все</button>
+          <button type="button" data-rooms="1" data-i18n="rooms1">1 комн.</button>
+          <button type="button" data-rooms="2" data-i18n="rooms2">2 комн.</button>
+          <button type="button" data-rooms="3" data-i18n="rooms3">3 комн.</button>
+        </div>
+        <ul class="floorRows" id="floorRows"></ul>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="canvasWrap sceneWrap">
+        <canvas id="facade"></canvas>
+        <div id="hoverInfo" class="hoverInfo" hidden></div>
+        <span class="previewHint" data-i18n="facadeHint">Тяните — вращать, колесо — приблизить, клик по этажу — открыть</span>
+      </div>
+    </section>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="js/i18n.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/rng.js"></script>
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>
