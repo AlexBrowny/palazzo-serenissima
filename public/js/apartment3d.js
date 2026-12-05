@@ -77,17 +77,15 @@ export function buildApartment(data, opts = {}) {
 
   // ---------- Полы и потолки ----------
   for (const r of L.rooms) {
-    const geo = V.scaleUV(new THREE.PlaneGeometry(r.w * M, r.l * M), r.w * M, r.l * M);
-    const floor = new THREE.Mesh(geo, wallMat(styles.get(r.id).floor));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set((r.x + r.w / 2) * M, 0, (r.y + r.l / 2) * M);
-    floor.receiveShadow = true;
-    group.add(floor);
+    const t = new THREE.Object3D();
+    t.rotation.x = -Math.PI / 2;
+    t.position.set((r.x + r.w / 2) * M, 0, (r.y + r.l / 2) * M);
+    batch(wallMat(styles.get(r.id).floor), V.scaleUV(new THREE.PlaneGeometry(r.w * M, r.l * M), r.w * M, r.l * M), t);
     if (interior) {
-      const ceil = new THREE.Mesh(new THREE.PlaneGeometry(r.w * M, r.l * M), V.material('plaster'));
-      ceil.rotation.x = Math.PI / 2;
-      ceil.position.set((r.x + r.w / 2) * M, H, (r.y + r.l / 2) * M);
-      group.add(ceil);
+      const c = new THREE.Object3D();
+      c.rotation.x = Math.PI / 2;
+      c.position.set((r.x + r.w / 2) * M, H, (r.y + r.l / 2) * M);
+      batch(V.material('plaster'), new THREE.PlaneGeometry(r.w * M, r.l * M), c);
     }
   }
 
@@ -132,12 +130,12 @@ export function buildApartment(data, opts = {}) {
       V.placeOnWall(tmp, edge.axis, from, edge.pos - edge.t / 2 - 3, edge.t + 6);
       batch(wallMat(op.kind === 'door' || op.kind === 'entrance' ? whiteWood : stone), geo, tmp);
       if (op.glass) {
-        const g = new THREE.Mesh(new THREE.PlaneGeometry(op.glass.w, op.glass.h), glassMat);
+        const g = new THREE.Object3D();
         const along = from * M + op.glass.cx;
         const mid = op.glass.y0 + op.glass.h / 2;
         if (edge.axis === 'x') g.position.set(along, mid, edge.pos * M);
         else { g.rotation.y = -Math.PI / 2; g.position.set(edge.pos * M, mid, along); }
-        group.add(g);
+        batch(glassMat, new THREE.PlaneGeometry(op.glass.w, op.glass.h), g);
       }
     }
   }
@@ -195,17 +193,17 @@ export function buildApartment(data, opts = {}) {
       const uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * pw, uv.getY(i) * ph);
       const c = win.c * M + side * (win.w * M / 2 + gap - pw / 2 + 0.08);
-      const g = new THREE.Mesh(geo, mat);
+      const g = new THREE.Object3D();
       if (win.wall === 'F') { g.position.set(c, 0.12 + ph / 2, inset - 0.05); g.rotation.y = Math.PI; }
       else if (win.wall === 'L') { g.position.set(inset + 0.05, 0.12 + ph / 2, c); g.rotation.y = Math.PI / 2; }
       else { g.position.set(inset - 0.05, 0.12 + ph / 2, c); g.rotation.y = -Math.PI / 2; }
-      group.add(g);
+      batch(mat, geo, g);
     }
     // карниз со штангой
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, win.w * M + gap * 2 + 0.4, 10), V.material('brass'));
+    const rod = new THREE.Object3D();
     if (win.wall === 'F') { rod.rotation.z = Math.PI / 2; rod.position.set(win.c * M, 2.82, inset - 0.07); }
     else { rod.rotation.x = Math.PI / 2; rod.position.set(win.wall === 'L' ? inset + 0.07 : inset - 0.07, 2.82, win.c * M); }
-    group.add(rod);
+    batch(V.material('brass'), new THREE.CylinderGeometry(0.014, 0.014, win.w * M + gap * 2 + 0.4, 10), rod);
   }
 
   // ---------- Двери: створки на петлях ----------
@@ -247,19 +245,16 @@ export function buildApartment(data, opts = {}) {
       blockOpen = { x: sx > 0 ? d.x : d.x - d.w, y: hy - 2, w: d.w, l: 4 };
     }
     pivot.add(leaf);
-    // ручки с обеих сторон, на свободном от петель краю
+    // ручки с обеих сторон, на свободном от петель краю — одной сеткой
     const edgeSign = start ? 1 : -1;
+    const knobs = [];
     for (const face of [-1, 1]) {
-      const knob = new THREE.Mesh(handleGeo, V.material('brass'));
-      if (d.axis === 'x') {
-        knob.rotation.x = Math.PI / 2;
-        knob.position.set(edgeSign * (d.w * M - 0.1), 1.0, face * 0.05);
-      } else {
-        knob.rotation.z = Math.PI / 2;
-        knob.position.set(face * 0.05, 1.0, edgeSign * (d.w * M - 0.1));
-      }
-      pivot.add(knob);
+      const kg = handleGeo.clone();
+      if (d.axis === 'x') { kg.rotateX(Math.PI / 2); kg.translate(edgeSign * (d.w * M - 0.1), 1.0, face * 0.05); }
+      else { kg.rotateZ(Math.PI / 2); kg.translate(face * 0.05, 1.0, edgeSign * (d.w * M - 0.1)); }
+      knobs.push(kg.toNonIndexed());
     }
+    pivot.add(new THREE.Mesh(mergeGeometries(knobs), V.material('brass')));
     group.add(pivot);
     doorsApi.push({
       index,
@@ -358,8 +353,9 @@ export function buildApartment(data, opts = {}) {
       furniture.add(obj);
     }
     decorate(items || []).forEach((o) => furniture.add(o));
-    furniture.visible = opts.furniture !== false;
     group.add(furniture);
+    bake(furniture);
+    furniture.visible = opts.furniture !== false;
     group.userData.furniture = furniture;
   }
 
@@ -425,6 +421,37 @@ export function buildApartment(data, opts = {}) {
   group.userData.update = update;
   group.userData.ownMats = ownMats;
   return group;
+}
+
+// Склейка статичной мебели: все детали одного материала становятся одной сеткой.
+// Сотни мелких сеток на квартиру превращаются в десяток — прогулка по этажу идёт заметно плавнее.
+function bake(root) {
+  root.parent.updateMatrixWorld(true);
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const byMat = new Map();
+  const old = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    old.push(o);
+    const g = o.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const ng = g.index ? g.toNonIndexed() : g;
+    for (const name of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(name)) ng.deleteAttribute(name);
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!byMat.has(mat)) byMat.set(mat, []);
+    byMat.get(mat).push(ng);
+  });
+  for (const o of old) {
+    if (!o.geometry.userData.shared) o.geometry.dispose();
+    o.parent.remove(o);
+  }
+  for (const child of root.children.slice()) root.remove(child);
+  for (const [mat, geos] of byMat) {
+    const mesh = new THREE.Mesh(geos.length === 1 ? geos[0] : mergeGeometries(geos, false), mat);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
 }
 
 // Освободить память: геометрии и копии материалов (общие текстуры остаются)

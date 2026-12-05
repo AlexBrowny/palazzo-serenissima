@@ -48,3 +48,15 @@
 
 ## Команды
 - `npm install`, `npm start` (порт 3000, или `PORT=…`), `npm test` (`node --test`).
+
+## GitHub MCP-сервер (официальный, локальный)
+Установлен официальный `github/github-mcp-server` v2.3.0 (Windows x86_64, контрольная сумма сверена с релизом) в `.tools/github-mcp-server/bin/`
+(папка в git не попадает). Запуск описан в `.mcp.json`, а `scripts/github-mcp.js` читает токен из переменной `GITHUB_ACCESS_TOKEN`
+в файле `.env` в корне проекта и передаёт его серверу. Сервер работает по stdio на этом компьютере, Docker не нужен.
+
+**Что сделать, чтобы сервер заработал — получить токен и записать его в `.env`:**
+1. Откройте https://github.com/settings/personal-access-tokens/new (Fine-grained token), задайте имя и срок действия.
+2. В «Repository access» выберите нужные репозитории. В «Permissions» дайте только то, что нужно: Contents, Issues, Pull requests (Read and write), Metadata (Read-only).
+3. Нажмите «Generate token» и скопируйте токен (`github_pat_…`): GitHub показывает его один раз.
+4. Откройте файл `.env` в корне проекта и впишите строку `GITHUB_ACCESS_TOKEN=github_pat_…` (без кавычек и пробелов). Образец — `.env.example`.
+5. Запустите `claude` в папке проекта и одобрите сервер `github` из `.mcp.json`; проверка — `/mcp`. Токен нигде, кроме `.env`, не хранится: `.env` в `.gitignore`.
