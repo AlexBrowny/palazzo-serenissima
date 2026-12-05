@@ -365,3 +365,9 @@ html.in3d, html.in3d body { overflow: hidden; }
 .floorRows .cnt { color: var(--muted); font-size: 12px; }
 .floorRows li.dim { opacity: .35; }
 .homeLayout.noGl { grid-template-columns: 1fr; }
+
+/* Парковка */
+.spotSearch { margin-top: 8px; }
+.views.stacked { grid-template-columns: 1fr; grid-template-rows: auto minmax(300px, 1fr); }
+.views.stacked > .canvasWrap:first-child { aspect-ratio: 3.4 / 1; min-height: 0; }
+.views.stacked .previewWrap { display: block; }

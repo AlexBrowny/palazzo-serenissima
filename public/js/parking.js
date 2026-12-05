@@ -1,0 +1,245 @@
+// Страница парковки: схема уровня −1, 3D-просмотр сверху, прогулка по парковке, поиск места.
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { THREE, M, newRenderer } from './three/common.js';
+import * as walker from './three/walker.js';
+import { buildParking } from './parking3d.js';
+
+const $ = (id) => document.getElementById(id);
+let P = null;
+let highlighted = null;
+
+walker.bindHeightInput($('userHeight'));
+
+const say = (kind, text) => {
+  const el = $('message');
+  el.className = 'message' + (kind ? ' ' + kind : '');
+  el.textContent = text || '';
+};
+const fmt = (v) => v.toFixed(2).replace('.', ',');
+
+function renderFacts() {
+  const free = P.spots.length - P.cars.length;
+  const facts = [
+    [t('factSpots'), P.spots.length],
+    [t('factFreeSpots'), free],
+    [t('factSpotSize'), `2,5 × 5,0 ${t('m')}`],
+    [t('factHeight'), `${fmt(P.ceiling / 100)} ${t('m')}`],
+    [t('factLift'), t('liftDirect')],
+  ];
+  $('facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+}
+
+// ---------- 2D-схема в стиле пергамента ----------
+function drawPlan() {
+  if (!P) return;
+  const canvas = $('plan2d');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const W = Math.max(1, rect.width);
+  const H = Math.max(1, rect.height);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pad = 22;
+  const s = Math.min((W - pad * 2) / P.width, (H - pad * 2) / P.length);
+  const ox = (W - P.width * s) / 2;
+  const oy = (H - P.length * s) / 2;
+  const R = (r) => [ox + r.x * s, oy + r.y * s, r.w * s, r.l * s];
+
+  g.fillStyle = '#f7f0e1';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#b4863a';
+  g.lineWidth = 3;
+  g.strokeRect(4, 4, W - 8, H - 8);
+
+  g.fillStyle = '#e8e2d4';
+  g.fillRect(ox, oy, P.width * s, P.length * s);
+  g.fillStyle = '#d9d2c1';
+  g.fillRect(ox, oy + P.rowDepth * s, P.width * s, P.aisle * s);
+
+  // места и номера
+  g.strokeStyle = '#8c8577';
+  g.lineWidth = 1;
+  g.fillStyle = '#6b6258';
+  g.font = `${Math.max(7, Math.min(11, P.spotWidth * s * 0.42))}px Georgia, serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const sp of P.spots) {
+    const [x, y, w, h] = R(sp);
+    g.strokeRect(x, y, w, h);
+    if (w > 11) g.fillText(sp.n, x + w / 2, sp.row === 'A' ? y + h - 7 : y + 8);
+  }
+  // машины
+  for (const car of P.cars) {
+    const [x, y, w, h] = R(car);
+    g.fillStyle = car.color;
+    g.fillRect(x + 1, y + 1, w - 2, h - 2);
+  }
+  // найденное место
+  if (highlighted) {
+    const [x, y, w, h] = R(highlighted);
+    g.fillStyle = 'rgba(255, 201, 77, 0.55)';
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = '#b4863a';
+    g.lineWidth = 3;
+    g.strokeRect(x, y, w, h);
+    g.fillStyle = '#3b2f27';
+    g.font = 'bold 13px Georgia, serif';
+    g.fillText(highlighted.id, x + w / 2, y + h / 2);
+  }
+  // колонны
+  g.fillStyle = '#3b2f27';
+  for (const c of P.columns) g.fillRect(...R(c));
+  // пандус и шлагбаум
+  {
+    const [x, y, w, h] = R(P.ramp);
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.strokeStyle = '#8c8577';
+    for (let i = -h; i < w; i += 7) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + h, y); g.stroke(); }
+    g.restore();
+    g.strokeStyle = '#3b2f27';
+    g.lineWidth = 2;
+    g.strokeRect(x, y, w, h);
+    g.fillStyle = '#e5b92b';
+    g.fillRect(...R(P.barrier));
+    g.fillStyle = '#3b2f27';
+    g.font = 'italic 12px Georgia, serif';
+    g.fillText(t('exitLabel'), x + w / 2, y + h / 2);
+  }
+  // лифтовой холл
+  {
+    const lb = P.lobby;
+    const [x, y, w, h] = R(lb);
+    g.fillStyle = '#efe5cf';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#3b2f27';
+    for (const wl of P.lobbyWalls) g.fillRect(...R(wl));
+    g.fillStyle = '#3b2f27';
+    g.font = 'bold 12px Georgia, serif';
+    g.fillText(t('lifts'), x + w / 2, y + h / 2 + 6);
+  }
+  // стены
+  g.strokeStyle = '#3b2f27';
+  g.lineWidth = 4;
+  g.strokeRect(ox - 2, oy - 2, P.width * s + 4, P.length * s + 4);
+  g.fillStyle = '#b4863a';
+  g.font = '12px Georgia, serif';
+  g.textBaseline = 'bottom';
+  g.fillText(`${fmt(P.width / 100)} ${t('m')}`, ox + (P.width * s) / 2, oy - 6);
+}
+
+// ---------- 3D-просмотр сверху ----------
+const canvas = $('preview3d');
+let renderer = null;
+let scene = null;
+let camera = null;
+let controls = null;
+let userMoved = false;
+
+function initPreview() {
+  try {
+    renderer = newRenderer(canvas);
+  } catch (e) {
+    canvas.parentElement.hidden = true;
+    return false;
+  }
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe7e0d2);
+  camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
+  controls = new OrbitControls(camera, canvas);
+  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.minDistance = 3;
+  controls.maxDistance = 140;
+  controls.addEventListener('change', render);
+  controls.addEventListener('start', () => { userMoved = true; });
+  new ResizeObserver(() => { resize(); drawPlan(); }).observe(canvas.parentElement);
+  return true;
+}
+
+function fitCamera() {
+  const W = P.width * M;
+  const L = P.length * M;
+  const radius = Math.hypot(W, L) / 2;
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 0.78;
+  const elev = THREE.MathUtils.degToRad(52);
+  controls.target.set(W / 2, 0, L / 2);
+  camera.position.set(W / 2, dist * Math.sin(elev), L / 2 + dist * Math.cos(elev));
+  controls.update();
+}
+
+function render() {
+  if (renderer && canvas.clientWidth > 0) renderer.render(scene, camera);
+}
+
+function resize() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!renderer || !w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (P && !userMoved) fitCamera();
+  render();
+}
+
+// ---------- Прогулка ----------
+function enterWalk() {
+  const bounds = { width: P.width, length: P.length };
+  walker.enter({
+    height: Number($('userHeight').value),
+    ceiling: P.ceiling,
+    bounds,
+    obstacles: P.obstacles,
+    spawn: window.Walk.spawnPoint(bounds, P.obstacles, window.Walk.PLAYER_RADIUS, P.spawn),
+    lookAt: P.lookAt,
+    title: t('parkingTitle'),
+    onError: (key) => say('error', t(key)),
+    build: async () => {
+      const s = new THREE.Scene();
+      s.background = new THREE.Color(0x2a2a2c);
+      s.add(buildParking(P, { interior: true }));
+      return s;
+    },
+  });
+}
+
+// ---------- Поиск места ----------
+function findSpot() {
+  const id = $('spotInput').value.trim().toUpperCase();
+  highlighted = null;
+  if (!id) { say('', ''); drawPlan(); return; }
+  const spot = P.spots.find((s) => s.id === id || s.id === id.replace(/^([AB])-?(\d)$/, '$1-0$2'));
+  if (spot) {
+    highlighted = spot;
+    const busy = P.cars.some((c) => c.spot === spot.id);
+    say('ok', t('spotFound', { id: spot.id, row: spot.row }) + ' ' + (busy ? t('spotBusy') : t('spotFree')));
+  } else {
+    say('error', t('spotNone', { id }));
+  }
+  drawPlan();
+}
+
+async function main() {
+  try {
+    P = await fetch('/api/parking').then((r) => r.json());
+  } catch (e) {
+    say('error', t('parkingError'));
+    return;
+  }
+  renderFacts();
+  if (initPreview()) {
+    scene.add(buildParking(P, { interior: false }));
+    resize();
+  }
+  drawPlan();
+}
+
+$('spotInput').addEventListener('input', findSpot);
+$('enter3d').addEventListener('click', () => { if (P) enterWalk(); });
+document.addEventListener('langchange', () => { renderFacts(); drawPlan(); });
+window.__parking = { get data() { return P; } };
+main();

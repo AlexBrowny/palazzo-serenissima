@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru" data-title="parkingPageTitle" data-page="parking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Парковка</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="topbar"></header>
+
+  <main class="layout">
+    <aside class="panel">
+      <section class="card">
+        <nav class="crumbs"><a href="/" data-i18n="navHouse">Дом</a></nav>
+        <h1 class="aptTitle" data-i18n="parkingTitle">Подземная парковка</h1>
+        <p class="aptSub" data-i18n="parkingSub">Уровень −1 · лифты прямо в дом</p>
+        <dl class="facts" id="facts"></dl>
+        <label class="spotSearch"><span data-i18n="findSpot">Найти место</span>
+          <input id="spotInput" type="text" placeholder="A-12" maxlength="5" autocomplete="off">
+        </label>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="walkTitlePark">Прогулка по паркингу</h2>
+        <div class="grid3">
+          <label><span data-i18n="userHeight">Ваш рост, см</span><input id="userHeight" type="number" min="100" max="230" step="1"></label>
+          <button type="button" class="btn primary enter3d" id="enter3d" data-i18n="walkPark">Прогуляться по паркингу</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="stageBar">
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+      </div>
+      <div class="views stacked" id="views">
+        <div class="canvasWrap"><canvas id="plan2d"></canvas></div>
+        <div class="canvasWrap previewWrap">
+          <canvas id="preview3d"></canvas>
+          <span class="previewHint" data-i18n="previewHint">Тяните мышью — вращать, колесо — приблизить</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="js/i18n.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/walk.js"></script>
+  <script type="module" src="js/parking.js"></script>
+</body>
+</html>
