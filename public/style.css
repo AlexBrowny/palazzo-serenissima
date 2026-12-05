@@ -386,3 +386,30 @@ html.in3d, html.in3d body { overflow: hidden; }
   .floorPlan { min-width: 640px; }
   .floorLayout .stage { overflow-x: auto; }
 }
+
+/* Подсказки и панели поверх 3D-прогулки */
+.hint3d {
+  position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
+  background: rgba(20, 18, 16, .72); color: #fff; padding: 6px 14px; border-radius: 6px;
+  font-size: 15px; pointer-events: none; white-space: nowrap; z-index: 3;
+}
+.toast3d {
+  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%);
+  background: rgba(247, 240, 225, .95); border: 1px solid var(--gold); color: var(--text);
+  padding: 8px 16px; border-radius: 6px; z-index: 4; pointer-events: none; max-width: 80vw; text-align: center;
+}
+.panel3d {
+  position: absolute; right: 16px; top: 16px; z-index: 5; background: rgba(247, 240, 225, .96);
+  border: 1px solid var(--gold); border-radius: 8px; padding: 12px 14px; max-width: 260px;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+.panel3d h3 { margin: 0 0 6px; font-size: 15px; }
+.panel3d p { margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
+.panel3d .floors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.panel3d button {
+  font: inherit; font-size: 13px; padding: 5px 0; border: 1px solid var(--line); background: #fff; border-radius: 4px; cursor: pointer;
+}
+.panel3d button:hover { background: #f3ead6; }
+.panel3d button.cur { background: var(--accent); color: #fff; border-color: var(--accent); }
+.fade3d { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 6; }
+.where3d { position: absolute; left: 16px; top: 16px; z-index: 5; background: rgba(247,240,225,.9); border: 1px solid var(--gold); border-radius: 6px; padding: 4px 10px; font-size: 13px; }

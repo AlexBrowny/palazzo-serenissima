@@ -17,8 +17,16 @@
     return dx * dx + dy * dy < r * r;
   }
 
+  // Границы области ходьбы: room = { width, length } от нуля или { x0, y0, width, length }
+  function limits(room, r) {
+    const x0 = room.x0 || 0;
+    const y0 = room.y0 || 0;
+    return { minX: x0 + r, minY: y0 + r, maxX: x0 + room.width - r, maxY: y0 + room.length - r };
+  }
+
   function isFree(x, y, room, rects, r) {
-    if (x < r || y < r || x > room.width - r || y > room.length - r) return false;
+    const b = limits(room, r);
+    if (x < b.minX || y < b.minY || x > b.maxX || y > b.maxY) return false;
     return !rects.some((f) => circleHitsRect(x, y, r, f));
   }
 
@@ -26,12 +34,13 @@
   // вдоль стены или мебели, а не останавливается целиком.
   function collide(pos, move, room, items, r = PLAYER_RADIUS) {
     const rects = items.map(Geometry.footprint);
+    const b = limits(room, r);
     let { x, y } = pos;
 
-    const nx = Math.max(r, Math.min(room.width - r, x + move.dx));
+    const nx = Math.max(b.minX, Math.min(b.maxX, x + move.dx));
     if (!rects.some((f) => circleHitsRect(nx, y, r, f))) x = nx;
 
-    const ny = Math.max(r, Math.min(room.length - r, y + move.dy));
+    const ny = Math.max(b.minY, Math.min(b.maxY, y + move.dy));
     if (!rects.some((f) => circleHitsRect(x, ny, r, f))) y = ny;
 
     return { x, y };
@@ -41,14 +50,15 @@
   // к ней свободная точка (перебор с шагом 10 см). null — встать негде.
   function spawnPoint(room, items, r = PLAYER_RADIUS, near = null) {
     const rects = items.map(Geometry.footprint);
-    const cx = near ? near.x : room.width / 2;
-    const cy = near ? near.y : room.length / 2;
+    const b = limits(room, r);
+    const cx = near ? near.x : (room.x0 || 0) + room.width / 2;
+    const cy = near ? near.y : (room.y0 || 0) + room.length / 2;
     if (isFree(cx, cy, room, rects, r)) return { x: cx, y: cy };
 
     let best = null;
     let bestD = Infinity;
-    for (let y = r; y <= room.length - r; y += 10) {
-      for (let x = r; x <= room.width - r; x += 10) {
+    for (let y = b.minY; y <= b.maxY; y += 10) {
+      for (let x = b.minX; x <= b.maxX; x += 10) {
         const d = (x - cx) ** 2 + (y - cy) ** 2;
         if (d < bestD && isFree(x, y, room, rects, r)) {
           best = { x, y };

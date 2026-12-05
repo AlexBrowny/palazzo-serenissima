@@ -1,8 +1,9 @@
-// Прогулка от первого лица на весь экран. Общая для планировщика, квартир и парковки.
-// Сцену строит вызывающий код; здесь камера, управление, столкновения (Walk) и HUD.
-// Плоскость плана: x, y в сантиметрах; сцена: x → X, y → Z.
+// Прогулка от первого лица на весь экран. Общая для планировщика, квартир, парковки и тура по дому.
+// Сцену строит вызывающий код; здесь камера, управление, столкновения (Walk), HUD, подсказки
+// «E — открыть дверь», плавное затемнение между этажами и высота пола под ногами (лестницы).
+// Плоскость плана: x, y в сантиметрах; сцена: x → X, y → Z, высота пола base (см) → Y.
 import * as THREE from 'three';
-import { M, newRenderer, disposeTree } from './common.js';
+import { M, newRenderer, disposeTree, applyEnvironment } from './common.js';
 
 export const HEIGHT_KEY = 'room-planner-height';
 const EYE_RATIO = 0.93; // глаза ≈ 93% роста
@@ -11,10 +12,12 @@ const MAX_PITCH_START = THREE.MathUtils.degToRad(25);
 const WALK_SPEED = 140; // см/с
 const RUN_SPEED = 300;
 const LOOK_SENS = 0.0022;
+const SEE_ANGLE = 0.5; // cos угла обзора для «навёл и нажал»
 
 let els = null;
 let walkRenderer = null;
 let run = null; // всё, что живёт только пока открыта прогулка
+let toastTimer = 0;
 
 // ---------- Рост пользователя ----------
 export function readSavedHeight() {
@@ -46,6 +49,8 @@ function setup() {
   overlay.hidden = true;
   overlay.innerHTML =
     '<canvas id="canvas3d"></canvas><div class="crosshair"></div>' +
+    '<div id="hint3d" class="hint3d" hidden></div><div id="toast3d" class="toast3d" hidden></div>' +
+    '<div id="panel3d" class="panel3d" hidden></div><div id="fade3d" class="fade3d"></div>' +
     '<div id="hud3d" class="hud3d"><div class="hudCard">' +
     '<h2 id="hudTitle"></h2><p id="hudHelpText"></p>' +
     '<p id="hudInfo" class="hudInfo"></p><p id="hudWarn" class="hudWarn"></p>' +
@@ -62,6 +67,10 @@ function setup() {
     warn: overlay.querySelector('#hudWarn'),
     start: overlay.querySelector('#start3d'),
     exit: overlay.querySelector('#exit3d'),
+    hint: overlay.querySelector('#hint3d'),
+    toast: overlay.querySelector('#toast3d'),
+    panel: overlay.querySelector('#panel3d'),
+    fade: overlay.querySelector('#fade3d'),
   };
   els.start.addEventListener('click', lock);
   els.exit.addEventListener('click', close);
@@ -69,15 +78,72 @@ function setup() {
 }
 
 export const isOpen = () => !!run;
+export const getRun = () => run;
+
+// Короткое сообщение внизу экрана
+export function toast(text, ms = 2600) {
+  if (!els) return;
+  els.toast.textContent = text;
+  els.toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { els.toast.hidden = true; }, ms);
+}
+
+// Панель справа (кнопки лифта и т. п.): html или null, чтобы убрать
+export function setPanel(html) {
+  if (!els) return;
+  if (html == null) { els.panel.hidden = true; return; }
+  if (els.panel.dataset.html !== html) { els.panel.innerHTML = html; els.panel.dataset.html = html; }
+  els.panel.hidden = false;
+}
+export const panelElement = () => els && els.panel;
+
+// Затемнить экран (true) или вернуть изображение (false); промис завершается после перехода
+export function fade(on, ms = 450) {
+  return new Promise((resolve) => {
+    if (!els) return resolve();
+    els.fade.style.transition = `opacity ${ms}ms ease`;
+    els.fade.style.opacity = on ? '1' : '0';
+    setTimeout(resolve, ms);
+  });
+}
+
+// Подменить сцену и препятствия на лету (другой этаж); игрок остаётся на месте
+export function replaceScene(scene, obstacles) {
+  if (!run) return;
+  run.scene = scene;
+  if (obstacles) run.items = obstacles;
+}
+
+// Переставить игрока: pos {x, y}, base — высота пола (см), yaw/pitch — взгляд
+export function teleport(p) {
+  if (!run) return;
+  if (p.pos) run.pos = { ...p.pos };
+  if (p.base != null) run.base = p.base;
+  if (p.yaw != null) run.yaw = p.yaw;
+  if (p.pitch != null) run.pitch = p.pitch;
+}
+
+// Угол обзора по направлению на точку плана
+export function yawTo(from, to) {
+  return Math.atan2(-(to.x - from.x), -(to.y - from.y));
+}
 
 // opts:
 //   height     — рост пользователя, см
-//   ceiling    — высота потолка, см
-//   bounds     — { width, length } области, по которой можно ходить
-//   obstacles  — предметы/стены { x, y, w, l, rot } — для Walk.collide
+//   ceiling    — высота потолка, см (для ограничения глаз)
+//   bounds     — { width, length[, x0, y0] } области, по которой можно ходить
+//   obstacles  — предметы/стены { x, y, w, l, rot } — для Walk.collide; массив можно менять на лету
 //   spawn      — { x, y } точка появления (null — встать негде)
+//   base       — высота пола под ногами, см (по умолчанию 0)
+//   heightAt   — (pos, base) => новая высота пола (лестницы)
 //   lookAt     — { x, y } куда смотреть сначала (по умолчанию дальний угол)
-//   title      — заголовок карточки
+//   interactables — () => [{ x, y, z?, reach, label, action }] — то, с чем можно взаимодействовать (E / клик)
+//   hotkeys    — { KeyF: () => … } дополнительные клавиши
+//   onFrame    — (dt, run) каждый кадр
+//   onClose    — после выхода
+//   keepScene  — не освобождать сцену при выходе (её освободит вызывающий код)
+//   title, help — заголовок и подсказка карточки
 //   build      — async () => THREE.Scene (вызывается после показа оверлея)
 //   onError    — (ключ перевода) => void
 export async function enter(opts) {
@@ -92,10 +158,14 @@ export async function enter(opts) {
 
   // Полный экран запрашиваем сразу, пока действует клик пользователя
   e.title.textContent = opts.title || t('hudTitle');
-  e.help.textContent = t('hudHelp');
+  e.help.textContent = opts.help || t('hudHelp');
   e.start.textContent = t('hudStart');
   e.exit.textContent = t('exit3d');
   e.overlay.hidden = false;
+  e.fade.style.transition = 'none';
+  e.fade.style.opacity = '0';
+  e.hint.hidden = true;
+  e.panel.hidden = true;
   document.documentElement.classList.add('in3d');
   if (e.overlay.requestFullscreen) e.overlay.requestFullscreen().catch(() => { /* остаёмся в окне */ });
 
@@ -110,12 +180,15 @@ export async function enter(opts) {
 
   if (!walkRenderer) walkRenderer = newRenderer(e.canvas);
   const scene = await opts.build();
+  applyEnvironment(walkRenderer, scene, 0.3);
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 1500);
   camera.rotation.order = 'YXZ';
 
   // Взгляд: на заданную точку или на самый дальний угол, с наклоном вниз
-  const corners = [[0, 0], [bounds.width, 0], [0, bounds.length], [bounds.width, bounds.length]];
+  const x0 = bounds.x0 || 0;
+  const y0 = bounds.y0 || 0;
+  const corners = [[x0, y0], [x0 + bounds.width, y0], [x0, y0 + bounds.length], [x0 + bounds.width, y0 + bounds.length]];
   const far = opts.lookAt
     ? [opts.lookAt.x, opts.lookAt.y]
     : corners.reduce((a, b) =>
@@ -128,6 +201,16 @@ export async function enter(opts) {
 
   run = {
     room: bounds, items: obstacles, scene, camera, eye,
+    base: opts.base || 0,
+    heightAt: opts.heightAt || null,
+    interactables: opts.interactables || null,
+    hotkeys: opts.hotkeys || {},
+    onFrame: opts.onFrame || null,
+    onClose: opts.onClose || null,
+    keepScene: !!opts.keepScene,
+    frozen: false,
+    aim: null,
+    aimTimer: 0,
     pos: { ...spawn },
     yaw, pitch,
     keys: new Set(),
@@ -145,15 +228,60 @@ export async function enter(opts) {
 
 export function close() {
   if (!run) return;
+  const { onClose, keepScene, scene } = run;
   cancelAnimationFrame(run.raf);
   removeListeners();
-  disposeTree(run.scene);
+  if (!keepScene) disposeTree(scene);
   run = null;
   window.__walk = null;
   if (document.pointerLockElement) document.exitPointerLock();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   els.overlay.hidden = true;
+  els.panel.hidden = true;
+  els.hint.hidden = true;
   document.documentElement.classList.remove('in3d');
+  if (onClose) onClose();
+}
+
+// Ближайший предмет взаимодействия в поле зрения
+function findAim() {
+  if (!run.interactables) return null;
+  const fx = -Math.sin(run.yaw);
+  const fy = -Math.cos(run.yaw);
+  let best = null;
+  let bestD = Infinity;
+  for (const it of run.interactables()) {
+    if (it.z != null && Math.abs(it.z - run.base) > 160) continue;
+    const dx = it.x - run.pos.x;
+    const dy = it.y - run.pos.y;
+    const d = Math.hypot(dx, dy);
+    if (d > (it.reach || 160) || d < 1) continue;
+    if ((dx * fx + dy * fy) / d < SEE_ANGLE && d > 60) continue;
+    if (d < bestD) { bestD = d; best = it; }
+  }
+  return best;
+}
+
+function updateAim(dt) {
+  run.aimTimer -= dt;
+  if (run.aimTimer > 0) return;
+  run.aimTimer = 0.08;
+  const aim = findAim();
+  const text = aim ? `E — ${typeof aim.label === 'function' ? aim.label() : aim.label}` : '';
+  if (aim !== run.aim || els.hint.textContent !== text) {
+    run.aim = aim;
+    els.hint.textContent = text;
+    els.hint.hidden = !aim;
+  }
+}
+
+function interact() {
+  if (!run || run.frozen) return false;
+  const aim = findAim();
+  if (!aim) return false;
+  aim.action();
+  run.aimTimer = 0;
+  return true;
 }
 
 function frame(now) {
@@ -164,10 +292,12 @@ function frame(now) {
   const k = run.keys;
   let fwd = 0;
   let side = 0;
-  if (k.has('KeyW') || k.has('ArrowUp')) fwd += 1;
-  if (k.has('KeyS') || k.has('ArrowDown')) fwd -= 1;
-  if (k.has('KeyD') || k.has('ArrowRight')) side += 1;
-  if (k.has('KeyA') || k.has('ArrowLeft')) side -= 1;
+  if (!run.frozen) {
+    if (k.has('KeyW') || k.has('ArrowUp')) fwd += 1;
+    if (k.has('KeyS') || k.has('ArrowDown')) fwd -= 1;
+    if (k.has('KeyD') || k.has('ArrowRight')) side += 1;
+    if (k.has('KeyA') || k.has('ArrowLeft')) side -= 1;
+  }
 
   if (fwd || side) {
     const len = Math.hypot(fwd, side);
@@ -179,8 +309,12 @@ function frame(now) {
     const dy = ((-c * fwd - s * side) / len) * speed;
     run.pos = window.Walk.collide(run.pos, { dx, dy }, run.room, run.items);
   }
+  if (run.heightAt) run.base = run.heightAt(run.pos, run.base);
+  if (run.onFrame) run.onFrame(dt, run);
+  if (!run) return; // onFrame мог закрыть прогулку
+  updateAim(dt);
 
-  run.camera.position.set(run.pos.x * M, run.eye * M, run.pos.y * M);
+  run.camera.position.set(run.pos.x * M, (run.base + run.eye) * M, run.pos.y * M);
   run.camera.rotation.set(run.pitch, run.yaw, 0);
   walkRenderer.render(run.scene, run.camera);
   run.raf = requestAnimationFrame(frame);
@@ -207,6 +341,9 @@ function onKeyDown(e) {
     close();
     return;
   }
+  if (e.target && e.target.closest && e.target.closest('input, textarea')) return;
+  if (e.code === 'KeyE' && !e.repeat) { interact(); return; }
+  if (run.hotkeys[e.code] && !e.repeat) { run.hotkeys[e.code](e); return; }
   run.keys.add(e.code);
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 }
@@ -237,6 +374,12 @@ function lock() {
   }
 }
 
+// Клик: если мышь уже захвачена — это «взять/открыть», иначе захватываем мышь
+function onCanvasClick() {
+  if (document.pointerLockElement === els.canvas) interact();
+  else lock();
+}
+
 function onBlur() {
   if (run) run.keys.clear();
 }
@@ -249,7 +392,7 @@ function addListeners() {
   document.addEventListener('pointerlockchange', onLockChange);
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('blur', onBlur);
-  els.canvas.addEventListener('click', lock);
+  els.canvas.addEventListener('click', onCanvasClick);
 }
 
 function removeListeners() {
@@ -260,5 +403,5 @@ function removeListeners() {
   document.removeEventListener('pointerlockchange', onLockChange);
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   window.removeEventListener('blur', onBlur);
-  els.canvas.removeEventListener('click', lock);
+  els.canvas.removeEventListener('click', onCanvasClick);
 }
