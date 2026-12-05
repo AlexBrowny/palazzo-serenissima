@@ -1,0 +1,213 @@
+// Страница квартиры: карточка, 2D-схема, 3D-просмотр в разрезе, прогулка по квартире.
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { THREE, M, ready, newRenderer } from './three/common.js';
+import * as walker from './three/walker.js';
+import * as V from './three/venetian.js';
+import { buildApartment, disposeApartment } from './apartment3d.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const id = params.get('id') || '';
+const FURN_KEY = 'apt-furnished';
+
+let data = null; // { flat, layout, items, ceiling }
+let building = null; // сводка по дому
+let furnished = true;
+try { furnished = localStorage.getItem(FURN_KEY) !== '0'; } catch (e) { /* по умолчанию с мебелью */ }
+
+walker.bindHeightInput($('userHeight'));
+
+const fmt = (v) => v.toFixed(1).replace('.', ',');
+const say = (kind, text) => {
+  const el = $('message');
+  el.className = 'message' + (kind ? ' ' + kind : '');
+  el.textContent = text || '';
+};
+
+// ---------- Карточка и список комнат ----------
+function renderCard() {
+  if (!data) return;
+  const { flat, layout: L } = data;
+  const lang = window.UILang.get();
+  document.title = `${t('aptTitle', { n: flat.number })} — ${building.name[lang] || building.name.ru}`;
+  $('aptTitle').textContent = t('aptTitle', { n: flat.number });
+  $('aptSub').textContent = `${t('roomsN', { n: flat.rooms })} · ${flat.corner ? t('cornerFlat') : t('rowFlat')}`;
+  $('floorLink').textContent = t('floorN', { n: flat.floor });
+  $('floorLink').href = `/floor.html?f=${flat.floor}`;
+  const facts = [
+    [t('factFloor'), flat.floor],
+    [t('factRooms'), flat.rooms],
+    [t('factTotal'), `${fmt(flat.area.total)} ${t('m2')}`],
+    [t('factLiving'), `${fmt(flat.area.living)} ${t('m2')}`],
+    [t('factCeiling'), `${(data.ceiling / 100).toFixed(2).replace('.', ',')} ${t('m')}`],
+    [t('factWindows'), flat.corner ? t('windowsTwo') : t('windowsOne')],
+  ];
+  $('facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+
+  // соседние квартиры на этаже
+  const onFloor = building.flats.filter((f) => f.floor === flat.floor);
+  const pos = onFloor.findIndex((f) => f.id === flat.id);
+  const link = (el, f, label) => {
+    el.hidden = !f;
+    if (f) { el.href = `/apartment.html?id=${f.id}`; el.textContent = label(f); }
+  };
+  link($('prevFlat'), onFloor[pos - 1], (f) => '‹ ' + t('aptTitle', { n: f.number }));
+  link($('nextFlat'), onFloor[pos + 1], (f) => t('aptTitle', { n: f.number }) + ' ›');
+
+  $('roomList').innerHTML = '';
+  for (const r of L.rooms) {
+    if (r.type === 'gallery') continue;
+    const li = document.createElement('li');
+    const w = Math.round(r.inner.w);
+    const l = Math.round(r.inner.l);
+    li.innerHTML = '<span class="n"></span><span class="a"></span><a class="arr"></a>';
+    li.querySelector('.n').textContent = t('type_' + r.type);
+    li.querySelector('.a').textContent = `${fmt(r.area)} ${t('m2')}`;
+    const a = li.querySelector('.arr');
+    a.textContent = t('arrange');
+    a.title = `${w} × ${l} ${t('cm')}`;
+    a.href = `/planner.html?w=${w}&l=${l}&h=${data.ceiling}`;
+    $('roomList').appendChild(li);
+  }
+  document.querySelectorAll('[data-furn]').forEach((b) => b.classList.toggle('active', (b.dataset.furn === '1') === furnished));
+}
+
+// ---------- 2D-схема ----------
+function drawPlan() {
+  if (!data) return;
+  window.drawApartmentPlan($('plan2d'), { layout: data.layout, items: data.items }, { furniture: furnished });
+}
+
+// ---------- 3D в разрезе ----------
+const canvas = $('preview3d');
+let renderer = null;
+let scene = null;
+let camera = null;
+let controls = null;
+let apt = null;
+let userMoved = false;
+
+function initPreview() {
+  try {
+    renderer = newRenderer(canvas);
+  } catch (e) {
+    canvas.parentElement.hidden = true;
+    $('views').classList.remove('split');
+    return false;
+  }
+  renderer.localClippingEnabled = true;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xeae3d5);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.05, 1000);
+  controls = new OrbitControls(camera, canvas);
+  controls.maxPolarAngle = Math.PI * 0.49;
+  controls.minDistance = 1;
+  controls.maxDistance = 60;
+  controls.addEventListener('change', render);
+  controls.addEventListener('start', () => { userMoved = true; });
+  new ResizeObserver(() => { resize(); drawPlan(); }).observe(canvas.parentElement);
+  return true;
+}
+
+function fitCamera() {
+  const L = data.layout;
+  const W = L.w * M;
+  const D = L.d * M;
+  const radius = Math.hypot(W, D, 1.5) / 2;
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 0.74;
+  const elev = THREE.MathUtils.degToRad(58);
+  controls.target.set(W / 2, 0.3, D / 2);
+  camera.position.set(W / 2, 0.3 + dist * Math.sin(elev), D / 2 + dist * Math.cos(elev));
+  controls.update();
+  userMoved = false;
+}
+
+function build3d() {
+  if (!renderer || !data) return;
+  if (apt) { scene.remove(apt); disposeApartment(apt); }
+  apt = buildApartment({ ...data, items: data.items }, { cutaway: true, furniture: furnished });
+  scene.add(apt);
+  render();
+}
+
+function render() {
+  if (renderer && canvas.clientWidth > 0) renderer.render(scene, camera);
+}
+
+function resize() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!renderer || !w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (data && !userMoved) fitCamera();
+  render();
+}
+
+// ---------- Прогулка ----------
+function enterWalk() {
+  const L = data.layout;
+  const items = furnished ? data.items : [];
+  const obstacles = [...L.solids, ...items];
+  const bounds = { width: L.w, length: L.d };
+  walker.enter({
+    height: Number($('userHeight').value),
+    ceiling: data.ceiling,
+    bounds,
+    obstacles,
+    spawn: window.Walk.spawnPoint(bounds, obstacles, window.Walk.PLAYER_RADIUS, L.spawn),
+    lookAt: L.lookAt,
+    title: t('aptTitle', { n: data.flat.number }),
+    onError: (key) => say('error', t(key)),
+    build: async () => {
+      await ready;
+      const walkScene = new THREE.Scene();
+      walkScene.add(V.skyDome(((data.flat.floor - 1) * building.floorHeight) / 100));
+      walkScene.add(buildApartment(data, { interior: true, furniture: furnished }));
+      return walkScene;
+    },
+  });
+}
+
+// ---------- Запуск ----------
+async function main() {
+  try {
+    const [b, a] = await Promise.all([
+      fetch('/api/building').then((r) => r.json()),
+      fetch('/api/apartments/' + encodeURIComponent(id)).then((r) => {
+        if (!r.ok) throw new Error('not found');
+        return r.json();
+      }),
+    ]);
+    building = b;
+    data = a;
+  } catch (e) {
+    say('error', t('aptNotFound'));
+    return;
+  }
+  await ready;
+  renderCard();
+  const ok = initPreview();
+  if (ok) {
+    resize();
+    build3d();
+  }
+  drawPlan();
+}
+
+document.querySelectorAll('[data-furn]').forEach((b) =>
+  b.addEventListener('click', () => {
+    furnished = b.dataset.furn === '1';
+    try { localStorage.setItem(FURN_KEY, furnished ? '1' : '0'); } catch (e) { /* не страшно */ }
+    renderCard();
+    drawPlan();
+    if (apt) { apt.userData.furniture.visible = furnished; render(); }
+  })
+);
+$('enter3d').addEventListener('click', () => { if (data) enterWalk(); });
+document.addEventListener('langchange', () => { renderCard(); drawPlan(); });
+window.__apt = { get data() { return data; } };
+main();

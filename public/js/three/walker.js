@@ -111,7 +111,7 @@ export async function enter(opts) {
   if (!walkRenderer) walkRenderer = newRenderer(e.canvas);
   const scene = await opts.build();
 
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 200);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 1500);
   camera.rotation.order = 'YXZ';
 
   // Взгляд: на заданную точку или на самый дальний угол, с наклоном вниз

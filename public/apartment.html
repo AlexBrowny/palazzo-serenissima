@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru" data-title="aptPageTitle" data-page="house">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Квартира</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="topbar"></header>
+
+  <main class="layout">
+    <aside class="panel">
+      <section class="card">
+        <nav class="crumbs"><a href="/" data-i18n="navHouse">Дом</a><span> › </span><a id="floorLink" href="/"></a></nav>
+        <h1 class="aptTitle" id="aptTitle"></h1>
+        <p class="aptSub" id="aptSub"></p>
+        <dl class="facts" id="facts"></dl>
+        <div class="pager">
+          <a class="btn" id="prevFlat" href="#"></a>
+          <a class="btn" id="nextFlat" href="#"></a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="walkTitleApt">Прогулка по квартире</h2>
+        <div class="grid3">
+          <label><span data-i18n="userHeight">Ваш рост, см</span><input id="userHeight" type="number" min="100" max="230" step="1"></label>
+          <button type="button" class="btn primary enter3d" id="enter3d" data-i18n="walkApt">Прогуляться по квартире</button>
+        </div>
+        <div class="viewToggle furn" id="furnToggle" role="group">
+          <button type="button" data-furn="1" data-i18n="furnished">С мебелью</button>
+          <button type="button" data-furn="0" data-i18n="unfurnished">Без мебели</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="roomsTitle">Комнаты</h2>
+        <ul class="roomList" id="roomList"></ul>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="stageBar">
+        <div id="message" class="message" role="status" aria-live="polite"></div>
+      </div>
+      <div class="views split" id="views">
+        <div class="canvasWrap"><canvas id="plan2d"></canvas></div>
+        <div class="canvasWrap previewWrap">
+          <canvas id="preview3d"></canvas>
+          <span class="previewHint" data-i18n="previewHint">Тяните мышью — вращать, колесо — приблизить</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="js/i18n.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/walk.js"></script>
+  <script src="js/plan2d.js"></script>
+  <script type="module" src="js/apartment.js"></script>
+</body>
+</html>
