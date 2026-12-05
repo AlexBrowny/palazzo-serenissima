@@ -132,3 +132,52 @@ test('парковка: из холла можно дойти до проезд�
   }
   assert.ok(reachedAisle, 'выход из лифтового холла к проезду');
 });
+
+// ---------- Планировка квартиры на плане этажа ----------
+test('квартира ложится на план этажа без отражения: окна фасада совпадают с планировкой', () => {
+  for (const f of building.flats) {
+    const apt = building.layoutOf(f.id);
+    // вход — со стороны общего коридора, фасад — на внешней стороне
+    const entrance = apt.doors.find((d) => d.a === null);
+    const e = Building.toFloor(f, entrance.x, entrance.y);
+    assert.equal(e.y, f.side === 'N' ? plate.flatDepth : plate.flatDepth + plate.corridor, `${f.id}: вход на коридоре`);
+    for (const win of apt.windows.filter((w) => w.wall === 'F')) {
+      const p = Building.toFloor(f, win.c, apt.d);
+      assert.equal(p.y, f.side === 'N' ? 0 : plate.depth, 'окно на внешней стене');
+      assert.ok(f.facade.some((w) => w.wall === f.side && w.c === p.x && w.room === win.room), `${f.id}: окно ${win.room} есть в фасаде`);
+    }
+    // квартира целиком внутри своей полосы плана
+    const r = Building.rectToFloor(f, { x: 0, y: 0, w: f.w, l: f.d });
+    assert.equal(r.x, f.x);
+    assert.equal(r.w, f.w);
+    assert.equal(r.y, f.side === 'N' ? 0 : plate.flatDepth + plate.corridor);
+  }
+});
+
+test('поворот на 180° сохраняет «руку» планировки: угловое салотто у торца дома', () => {
+  for (const f of building.flats.filter((x) => x.corner)) {
+    const apt = building.layoutOf(f.id);
+    const salotto = apt.rooms.find((r) => r.type === 'salotto');
+    const rect = Building.rectToFloor(f, salotto);
+    if (f.corner === 'left') assert.equal(rect.x, 0, `${f.id}: салотто у западного торца`);
+    else assert.equal(rect.x + rect.w, plate.width, `${f.id}: салотто у восточного торца`);
+  }
+});
+
+test('парковка: машины — дорогие модели, вариант меняет расстановку, тот же вариант — ту же', () => {
+  const a = Building.buildParking(config, 1);
+  const b = Building.buildParking(config, 2);
+  assert.deepEqual(Building.buildParking(config, 1).cars, a.cars);
+  assert.notDeepEqual(a.cars.map((c) => c.spot + c.model), b.cars.map((c) => c.spot + c.model));
+  const models = new Set(a.cars.map((c) => c.model));
+  assert.ok(models.size >= 5, 'разные модели');
+  for (const car of a.cars) {
+    assert.ok(Building.CAR_MODELS.some((m) => m.id === car.model));
+    const spot = a.spots.find((s) => s.id === car.spot);
+    assert.ok(car.x >= spot.x && car.x + car.w <= spot.x + spot.w && car.y >= spot.y && car.y + car.l <= spot.y + spot.l);
+    for (const c of a.columns) assert.ok(!G.intersects(car, c));
+  }
+  // лифтовой холл упирается в ядро дома: его задняя стена на линии y = 1100
+  assert.equal(a.origin.y + a.lobby.y + a.lobby.l, plate.flatDepth + plate.corridor);
+  assert.ok(a.lobby.x <= plate.coreX && a.lobby.x + a.lobby.w >= plate.coreX + plate.coreWidth, 'холл шире ядра');
+});

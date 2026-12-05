@@ -18,6 +18,21 @@ const catalog = JSON.parse(fs.readFileSync(CATALOG, 'utf8'));
 const building = Building.buildBuilding(config);
 const parking = Building.buildParking(config);
 const furnitureCache = new Map();
+const parkingCache = new Map();
+
+// Мебель квартиры: variant — вариант расстановки (0 — основной)
+function itemsOf(id, variant) {
+  const key = `${id}#${variant}`;
+  if (!furnitureCache.has(key)) {
+    if (furnitureCache.size > 600) furnitureCache.clear();
+    furnitureCache.set(key, Furnish.furnish(building.layoutOf(id), catalog, config.seed, variant));
+  }
+  return furnitureCache.get(key);
+}
+const readVariant = (q) => {
+  const v = Number.parseInt(q, 10);
+  return Number.isFinite(v) && v >= 0 ? v : 0;
+};
 
 app.get('/api/catalog', (req, res) => {
   fs.readFile(CATALOG, 'utf8', (err, text) => {
@@ -39,23 +54,34 @@ app.get('/api/building', (req, res) => {
 app.get('/api/apartments/:id', (req, res) => {
   const flat = building.flat(req.params.id);
   if (!flat) return res.status(404).json({ error: 'apartment not found' });
-  const layout = building.layoutOf(flat.id);
-  if (!furnitureCache.has(flat.id)) furnitureCache.set(flat.id, Furnish.furnish(layout, catalog, config.seed));
-  res.json({ flat, layout, items: furnitureCache.get(flat.id), ceiling: config.ceiling });
+  const variant = readVariant(req.query.variant);
+  res.json({ flat, layout: building.layoutOf(flat.id), items: itemsOf(flat.id, variant), variant, ceiling: config.ceiling });
 });
 
 // Этаж: квартиры с планировками (без мебели)
 app.get('/api/floors/:n', (req, res) => {
   const floor = building.floors.find((f) => String(f.n) === req.params.n);
   if (!floor) return res.status(404).json({ error: 'floor not found' });
+  const withItems = req.query.items === '1';
   res.json({
     floor,
-    flats: floor.flats.map((id) => ({ flat: building.flat(id), layout: building.layoutOf(id) })),
+    ceiling: config.ceiling,
+    flats: floor.flats.map((id) => ({
+      flat: building.flat(id),
+      layout: building.layoutOf(id),
+      ...(withItems ? { items: itemsOf(id, 0), variant: 0 } : {}),
+    })),
   });
 });
 
+// Парковка: variant — вариант случайной расстановки машин
 app.get('/api/parking', (req, res) => {
-  res.json(parking);
+  const variant = readVariant(req.query.variant);
+  if (!parkingCache.has(variant)) {
+    if (parkingCache.size > 50) parkingCache.clear();
+    parkingCache.set(variant, variant === 0 ? parking : Building.buildParking(config, variant));
+  }
+  res.json(parkingCache.get(variant));
 });
 
 if (require.main === module) {

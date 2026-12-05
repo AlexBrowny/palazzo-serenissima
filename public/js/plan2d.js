@@ -37,7 +37,7 @@
 
   // data: { layout, items }; opts: { furniture, labels, mini, flipY }
   function drawApartmentPlan(canvas, data, opts) {
-    const o = Object.assign({ furniture: true, labels: true, mini: false, flipY: false }, opts);
+    const o = Object.assign({ furniture: true, labels: true, mini: false, rot180: false }, opts);
     const L = data.layout;
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
@@ -52,13 +52,15 @@
     const scale = Math.max(0.05, Math.min((W - pad * 2) / L.w, (H - pad * 2) / L.d));
     const ox = (W - L.w * scale) / 2;
     const oy = (H - L.d * scale) / 2;
-    const X = (x) => ox + x * scale;
-    const Y = (y) => (o.flipY ? oy + (L.d - y) * scale : oy + y * scale);
-    // прямоугольник плана → экранный (учитывает отражение по y)
+    // rot180 — квартира на плане этажа развёрнута на 180° (северная сторона дома)
+    const X = (x) => (o.rot180 ? ox + (L.w - x) * scale : ox + x * scale);
+    const Y = (y) => (o.rot180 ? oy + (L.d - y) * scale : oy + y * scale);
     const R = (r) => {
+      const x0 = X(r.x);
+      const x1 = X(r.x + r.w);
       const y0 = Y(r.y);
       const y1 = Y(r.y + r.l);
-      return { x: X(r.x), y: Math.min(y0, y1), w: r.w * scale, h: Math.abs(y1 - y0) };
+      return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
     };
 
     // Пергамент и рамка
@@ -171,11 +173,12 @@
         along = [0, start ? 1 : -1];
       }
       if (d.kind === 'entrance') { swingX = 0; swingY = 1; }
-      const sy = o.flipY ? -1 : 1;
+      const sx = o.rot180 ? -1 : 1;
+      const sy = o.rot180 ? -1 : 1;
       const px = X(hx);
       const py = Y(hy);
       const r = d.w * scale;
-      const endX = px + swingX * r;
+      const endX = px + swingX * sx * r;
       const endY = py + swingY * sy * r;
       ctx.strokeStyle = d.kind === 'entrance' ? '#6b4a32' : INK;
       ctx.lineWidth = d.kind === 'entrance' ? 2.5 : 1.4;
@@ -186,8 +189,8 @@
       ctx.lineWidth = 0.8;
       ctx.strokeStyle = 'rgba(59, 47, 39, 0.55)';
       ctx.beginPath();
-      const a0 = Math.atan2(along[1] * sy, along[0]);
-      const a1 = Math.atan2(swingY * sy, swingX);
+      const a0 = Math.atan2(along[1] * sy, along[0] * sx);
+      const a1 = Math.atan2(swingY * sy, swingX * sx);
       const ccw = (a1 - a0 + Math.PI * 4) % (Math.PI * 2) > Math.PI;
       ctx.arc(px, py, r, a0, a1, ccw);
       ctx.stroke();
@@ -243,10 +246,10 @@
     ctx.fillStyle = INK;
     ctx.font = 'italic 12px Georgia, serif';
     ctx.textBaseline = 'middle';
-    const entranceY = o.flipY ? oy + L.d * scale + 22 : oy - 8;
-    const facadeY = o.flipY ? oy - 8 : oy + L.d * scale + 22;
+    const entranceY = o.rot180 ? oy + L.d * scale + 22 : oy - 8;
+    const facadeY = o.rot180 ? oy - 8 : oy + L.d * scale + 22;
     ctx.textAlign = 'left';
-    ctx.fillText('▲ ' + t('entranceLabel'), ox, entranceY + (o.flipY ? 0 : -10));
+    ctx.fillText('▲ ' + t('entranceLabel'), ox, entranceY + (o.rot180 ? 0 : -10));
     ctx.textAlign = 'right';
     ctx.fillText(t('facadeLabel') + ' ▼', ox + L.w * scale, facadeY);
 

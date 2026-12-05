@@ -76,7 +76,7 @@
   function draw() {
     for (const { canvas, entry } of canvases) {
       window.drawApartmentPlan(canvas, { layout: entry.layout, items: [] }, {
-        mini: true, furniture: false, labels: false, flipY: entry.flat.side === 'N',
+        mini: true, furniture: false, labels: false, rot180: entry.flat.rot180,
       });
     }
   }

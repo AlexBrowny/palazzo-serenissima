@@ -49,9 +49,10 @@
     return zones;
   }
 
-  function furnish(apt, catalog, seed) {
+  // variant — номер варианта расстановки: тот же вариант даёт ту же расстановку, другой — другую
+  function furnish(apt, catalog, seed, variant = 0) {
     const byType = new Map(catalog.map((c) => [c.type, c]));
-    const rnd = RNG.create(`${seed || 'x'}:${apt.id}:furnish`);
+    const rnd = RNG.create(`${seed || 'x'}:${apt.id}:furnish:${variant}`);
     const out = [];
 
     for (const room of apt.rooms) {
@@ -83,11 +84,94 @@
         };
       };
       recipe(ctx, room);
+      keepPassable(ctx, doorEntries(apt, room, inner));
       for (const it of ctx.placed) {
         out.push({ ...it, x: it.x + inner.x, y: it.y + inner.y, room: room.id });
       }
     }
     return out;
+  }
+
+  // ---------- Проходимость ----------
+  const WALK_R = 28; // радиус человека с запасом на плечи
+  const GRID = 10;
+
+  // Точки сразу за дверями комнаты (в системе координат комнаты)
+  function doorEntries(apt, room, inner) {
+    const pts = [];
+    for (const dr of apt.doors) {
+      if (dr.a !== room.id && dr.b !== room.id) continue;
+      if (dr.axis === 'x') {
+        const below = room.y + room.l / 2 > dr.y;
+        pts.push({ x: dr.x - inner.x, y: dr.y + (below ? 60 : -60) - inner.y });
+      } else {
+        const right = room.x + room.w / 2 > dr.x;
+        pts.push({ x: dr.x + (right ? 60 : -60) - inner.x, y: dr.y - inner.y });
+      }
+    }
+    return pts;
+  }
+
+  function circleHits(cx, cy, r, f) {
+    const nx = Math.max(f.x, Math.min(cx, f.x + f.w));
+    const ny = Math.max(f.y, Math.min(cy, f.y + f.l));
+    return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r;
+  }
+
+  // От двери можно дойти до других дверей и до середины комнаты, а не упереться в мебель
+  function isPassable(ctx, entries) {
+    const { width, length } = ctx.frame;
+    const rects = ctx.placed.map(Geometry.footprint);
+    const free = (x, y) => x >= WALK_R && y >= WALK_R && x <= width - WALK_R && y <= length - WALK_R
+      && !rects.some((f) => circleHits(x, y, WALK_R, f));
+    const cols = Math.floor(width / GRID) + 1;
+    const rows = Math.floor(length / GRID) + 1;
+    const snap = (p) => ({
+      i: Math.max(0, Math.min(cols - 1, Math.round(p.x / GRID))),
+      j: Math.max(0, Math.min(rows - 1, Math.round(p.y / GRID))),
+    });
+    // ближайшая свободная клетка к точке (в пределах 30 см), иначе null
+    const nearestFree = (p) => {
+      const c = snap(p);
+      let best = null;
+      let bd = Infinity;
+      for (let dj = -3; dj <= 3; dj++) {
+        for (let di = -3; di <= 3; di++) {
+          const i = c.i + di;
+          const j = c.j + dj;
+          if (i < 0 || j < 0 || i >= cols || j >= rows || !free(i * GRID, j * GRID)) continue;
+          const d = di * di + dj * dj;
+          if (d < bd) { bd = d; best = { i, j }; }
+        }
+      }
+      return best;
+    };
+    const targets = entries.map(nearestFree);
+    if (targets.some((t0) => !t0)) return false;
+    const center = nearestFree({ x: width / 2, y: length / 2 });
+    if (center) targets.push(center);
+    if (!targets.length) return true;
+    const seen = new Uint8Array(cols * rows);
+    const stack = [targets[0].i + targets[0].j * cols];
+    seen[stack[0]] = 1;
+    while (stack.length) {
+      const k = stack.pop();
+      const i = k % cols;
+      const j = (k - i) / cols;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di;
+        const nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+        const nk = ni + nj * cols;
+        if (!seen[nk] && free(ni * GRID, nj * GRID)) { seen[nk] = 1; stack.push(nk); }
+      }
+    }
+    return targets.every((t0) => seen[t0.i + t0.j * cols]);
+  }
+
+  // Если мебель загородила проход, убираем её с конца списка, пока проход не откроется
+  function keepPassable(ctx, entries) {
+    while (ctx.placed.length && !isPassable(ctx, entries)) ctx.placed.pop();
   }
 
   // ---------- Инструменты расстановки (в системе координат комнаты) ----------
@@ -217,56 +301,78 @@
   }
 
   const WALLS = ['left', 'right', 'top', 'bottom'];
+  const ALIGNS = ['center', 'start', 'end'];
+
+  // Углы комнаты: у стены вплотную к углу
+  const corner = (ctx, item, walls) => put(ctx, item, ctx.rnd.shuffle(walls || WALLS), ctx.rnd.shuffle(['start', 'end']));
 
   // ---------- Рецепты по типам комнат ----------
-  const sleeping = (ctx) => {
+  // Везде порядок стен и выравниваний перемешивается: при каждом варианте мебель стоит по-разному.
+  const sleeping = (ctx, roomy) => {
     const { rnd } = ctx;
-    const side = rnd.chance(0.5) ? ['left', 'right'] : ['right', 'left'];
-    const bed = put(ctx, ctx.make('bed'), [...side, 'top', 'bottom'], ['center', 'start', 'end']);
+    const bed = put(
+      ctx,
+      ctx.make('bed', { w: rnd.pick([160, 160, 180, 140]) }),
+      [...rnd.shuffle(['left', 'right']), ...rnd.shuffle(['top', 'bottom'])],
+      rnd.shuffle(ALIGNS)
+    );
     if (bed) {
+      const both = rnd.chance(0.8);
       beside(ctx, ctx.make('bedside'), bed, false);
-      beside(ctx, ctx.make('bedside'), bed, true);
+      if (both) beside(ctx, ctx.make('bedside'), bed, true);
     }
-    const wide = ctx.make('wardrobe', { w: 180 });
-    const narrow = ctx.make('wardrobe', { w: 120 });
-    const order = ['top', 'bottom', 'left', 'right'];
-    put(ctx, wide, order, ['start', 'end', 'center']) || put(ctx, narrow, order, ['start', 'end', 'center']);
+    const sizes = rnd.shuffle([180, 150, 120]);
+    for (const w of sizes) {
+      if (put(ctx, ctx.make('wardrobe', { w }), rnd.shuffle(WALLS), rnd.shuffle(['start', 'end', 'center']))) break;
+    }
+    if (roomy && rnd.chance(0.5)) {
+      const desk = put(ctx, ctx.make('table', { w: 120, l: 60, h: 75 }), rnd.shuffle(WALLS), rnd.shuffle(ALIGNS));
+      if (desk) inFront(ctx, ctx.make('chair'), desk, 5);
+    }
     return bed;
   };
 
   const RECIPES = {
     bedroom(ctx) {
-      sleeping(ctx);
-      put(ctx, ctx.make('dresser'), ['bottom', 'top', 'left', 'right'], ['center', 'start', 'end']);
+      const { rnd } = ctx;
+      sleeping(ctx, true);
+      if (rnd.chance(0.75)) put(ctx, ctx.make('dresser', { w: rnd.pick([100, 120]) }), rnd.shuffle(WALLS), rnd.shuffle(ALIGNS));
+      if (rnd.chance(0.5)) corner(ctx, ctx.make('armchair'));
+      if (rnd.chance(0.6)) corner(ctx, ctx.make('plant'));
     },
 
     room(ctx) {
-      sleeping(ctx);
-      const sofa = put(ctx, ctx.make('sofa', { w: 180 }), ['bottom', 'top', 'right', 'left'], ['center', 'start', 'end']);
+      const { rnd } = ctx;
+      sleeping(ctx, false);
+      const sofa = put(ctx, ctx.make('sofa', { w: rnd.pick([160, 180]) }), rnd.shuffle(WALLS), rnd.shuffle(ALIGNS));
       if (sofa) inFront(ctx, ctx.make('table', { w: 90, l: 50, h: 45 }), sofa, 40);
+      if (rnd.chance(0.5)) corner(ctx, ctx.make('plant'));
     },
 
     living(ctx) {
       const { rnd } = ctx;
-      const walls = rnd.chance(0.5) ? ['bottom', 'left', 'right', 'top'] : ['left', 'bottom', 'right', 'top'];
-      const sofa = put(ctx, ctx.make('sofa'), walls, ['center', 'start', 'end']);
+      const sofa = put(ctx, ctx.make('sofa', { w: rnd.pick([180, 200, 220]) }), rnd.shuffle(WALLS), rnd.shuffle(ALIGNS));
       if (sofa) {
-        inFront(ctx, ctx.make('table', { w: 100, l: 60, h: 45 }), sofa, 45);
-        put(ctx, ctx.make('dresser', { w: 140 }), [OPPOSITE[WALL_BY_ROT[sofa.rot]], 'top', 'bottom', 'left', 'right'], ['center', 'start', 'end']);
+        if (rnd.chance(0.9)) inFront(ctx, ctx.make('table', { w: rnd.pick([90, 100, 110]), l: 60, h: 45 }), sofa, 45);
+        if (rnd.chance(0.7)) {
+          put(ctx, ctx.make('dresser', { w: rnd.pick([120, 140, 160]) }), [OPPOSITE[WALL_BY_ROT[sofa.rot]], ...rnd.shuffle(WALLS)], rnd.shuffle(ALIGNS));
+        }
+        if (rnd.chance(0.5)) beside(ctx, ctx.make('lamp'), sofa, rnd.chance(0.5));
       }
-      put(ctx, ctx.make('shelf'), ['left', 'right', 'top'], ['start', 'end']);
-      put(ctx, ctx.make('shelf'), ['right', 'left', 'top'], ['end', 'start']);
+      if (rnd.chance(0.6)) corner(ctx, ctx.make('armchair'));
+      for (let i = rnd.int(0, 2); i > 0; i--) put(ctx, ctx.make('shelf'), rnd.shuffle(WALLS), rnd.shuffle(['start', 'end']));
+      if (rnd.chance(0.7)) corner(ctx, ctx.make('plant'));
     },
 
     kitchen(ctx) {
-      const { frame } = ctx;
+      const { frame, rnd } = ctx;
       let counter = null;
       for (const size of [300, 240, 180]) {
-        counter = put(ctx, ctx.make('kitchenset', { w: size }), ['left', 'right', 'bottom', 'top'], ['start', 'end', 'center']);
+        counter = put(ctx, ctx.make('kitchenset', { w: size }), rnd.shuffle(WALLS), rnd.shuffle(['start', 'end', 'center']));
         if (counter) break;
       }
       if (counter) beside(ctx, ctx.make('fridge'), counter, false) || beside(ctx, ctx.make('fridge'), counter, true);
-      dining(ctx, ctx.make('table', { w: 90, l: 70, h: 75 }), ctx.make('chair'), 2, { x: frame.width / 2, y: frame.length / 2 });
+      if (rnd.chance(0.85)) dining(ctx, ctx.make('table', { w: 90, l: 70, h: 75 }), ctx.make('chair'), rnd.pick([2, 3, 4]), { x: frame.width / 2, y: frame.length / 2 });
     },
 
     kitchenliving(ctx) {
@@ -274,62 +380,76 @@
       const kitchenWall = rnd.chance(0.5) ? 'left' : 'right';
       let counter = null;
       for (const s of [300, 240, 180]) {
-        counter = put(ctx, ctx.make('kitchenset', { w: s }), [kitchenWall, OPPOSITE[kitchenWall], 'bottom'], ['end', 'start', 'center']);
+        counter = put(ctx, ctx.make('kitchenset', { w: s }), [kitchenWall, OPPOSITE[kitchenWall], 'bottom'], rnd.shuffle(['start', 'end', 'center']));
         if (counter) break;
       }
       if (counter) beside(ctx, ctx.make('fridge'), counter, false) || beside(ctx, ctx.make('fridge'), counter, true);
-      dining(ctx, ctx.make('table', { w: 140, l: 80, h: 75 }), ctx.make('chair'), 4, { x: frame.width / 2, y: frame.length / 2 });
-      const sofa = put(ctx, ctx.make('sofa'), [OPPOSITE[kitchenWall], kitchenWall, 'bottom', 'top'], ['center', 'start', 'end'], null);
-      if (sofa) inFront(ctx, ctx.make('table', { w: 100, l: 60, h: 45 }), sofa, 45);
-      put(ctx, ctx.make('shelf'), ['bottom', 'top'], ['start', 'end']);
+      dining(ctx, ctx.make('table', { w: rnd.pick([140, 160]), l: 80, h: 75 }), ctx.make('chair'), rnd.pick([4, 6]), { x: frame.width / 2, y: frame.length / 2 });
+      const sofa = put(ctx, ctx.make('sofa', { w: rnd.pick([180, 200]) }), [OPPOSITE[kitchenWall], kitchenWall, 'bottom', 'top'], rnd.shuffle(ALIGNS));
+      if (sofa) {
+        if (rnd.chance(0.85)) inFront(ctx, ctx.make('table', { w: 100, l: 60, h: 45 }), sofa, 45);
+        if (rnd.chance(0.5)) beside(ctx, ctx.make('lamp'), sofa, rnd.chance(0.5));
+      }
+      if (rnd.chance(0.6)) put(ctx, ctx.make('shelf'), rnd.shuffle(['bottom', 'top']), rnd.shuffle(['start', 'end']));
+      if (rnd.chance(0.6)) corner(ctx, ctx.make('plant'));
     },
 
     // Салотто: кухня у входной стены, обеденная группа, диван у окон
     salotto(ctx) {
       const { frame, rnd } = ctx;
       for (const s of [300, 240, 180]) {
-        const counter = put(ctx, ctx.make('kitchenset', { w: s }), ['top'], ['start', 'end', 'center']);
+        const counter = put(ctx, ctx.make('kitchenset', { w: s }), ['top'], rnd.shuffle(['start', 'end', 'center']));
         if (counter) {
           beside(ctx, ctx.make('fridge'), counter, false) || beside(ctx, ctx.make('fridge'), counter, true);
           break;
         }
       }
-      dining(ctx, ctx.make('table', { w: 180, l: 90, h: 75 }), ctx.make('chair'), 6, { x: frame.width / 2, y: frame.length * 0.3 });
-      const sofa = put(ctx, ctx.make('sofa', { w: 220 }), ['bottom'], ['center', 'start', 'end']);
+      dining(ctx, ctx.make('table', { w: rnd.pick([160, 180, 200]), l: 90, h: 75 }), ctx.make('chair'), rnd.pick([4, 6, 6]), { x: frame.width / 2, y: frame.length * rnd.pick([0.28, 0.32, 0.36]) });
+      const sofa = put(ctx, ctx.make('sofa', { w: rnd.pick([200, 220, 240]) }), ['bottom'], rnd.shuffle(ALIGNS));
+      const lower = { x0: 0, x1: frame.width, y0: frame.length * 0.55, y1: frame.length };
       if (sofa) {
         inFront(ctx, ctx.make('table', { w: 110, l: 60, h: 45 }), sofa, 50);
-        const shelfWalls = rnd.chance(0.5) ? ['left', 'right'] : ['right', 'left'];
-        put(ctx, ctx.make('shelf'), shelfWalls, ['end', 'start'], { x0: 0, x1: frame.width, y0: frame.length * 0.55, y1: frame.length });
-        put(ctx, ctx.make('dresser', { w: 140 }), shelfWalls.slice().reverse(), ['end', 'start'], { x0: 0, x1: frame.width, y0: frame.length * 0.55, y1: frame.length });
+        const sides = rnd.shuffle(['left', 'right']);
+        put(ctx, ctx.make('shelf'), sides, ['end', 'start'], lower);
+        put(ctx, ctx.make('dresser', { w: 140 }), sides.slice().reverse(), ['end', 'start'], lower);
+        if (rnd.chance(0.6)) beside(ctx, ctx.make('lamp'), sofa, rnd.chance(0.5));
       }
+      if (rnd.chance(0.7)) put(ctx, ctx.make('armchair'), rnd.shuffle(['left', 'right']), ['end', 'start', 'center'], lower);
+      if (rnd.chance(0.7)) corner(ctx, ctx.make('plant'), ['left', 'right', 'bottom']);
     },
 
     bath(ctx) {
-      put(ctx, ctx.make('bathtub'), ['bottom', 'top', 'left', 'right'], ['start', 'end']);
-      put(ctx, ctx.make('toilet'), WALLS, ['start', 'end']);
-      put(ctx, ctx.make('vanity', { w: 60, l: 45 }), WALLS, ['end', 'start', 'center']);
+      const { rnd } = ctx;
+      put(ctx, ctx.make('bathtub'), rnd.shuffle(['bottom', 'top', 'left', 'right']), rnd.shuffle(['start', 'end']));
+      put(ctx, ctx.make('toilet'), rnd.shuffle(WALLS), rnd.shuffle(['start', 'end']));
+      put(ctx, ctx.make('vanity', { w: 60, l: 45 }), rnd.shuffle(WALLS), rnd.shuffle(['end', 'start', 'center']));
     },
 
     ensuite(ctx) {
-      put(ctx, ctx.make('bathtub', { w: 160, l: 70 }), ['bottom', 'right', 'left', 'top'], ['start', 'end']);
-      put(ctx, ctx.make('toilet'), WALLS, ['start', 'end']);
-      put(ctx, ctx.make('vanity', { w: 60, l: 45 }), WALLS, ['end', 'start', 'center']);
+      const { rnd } = ctx;
+      put(ctx, ctx.make('bathtub', { w: 160, l: 70 }), rnd.shuffle(['bottom', 'right', 'left', 'top']), rnd.shuffle(['start', 'end']));
+      put(ctx, ctx.make('toilet'), rnd.shuffle(WALLS), rnd.shuffle(['start', 'end']));
+      put(ctx, ctx.make('vanity', { w: 60, l: 45 }), rnd.shuffle(WALLS), rnd.shuffle(['end', 'start', 'center']));
     },
 
     wc(ctx) {
-      put(ctx, ctx.make('toilet'), ['bottom', 'top', 'left', 'right'], ['center', 'start', 'end']);
-      put(ctx, ctx.make('vanity', { w: 45, l: 35 }), WALLS, ['end', 'start', 'center']);
+      const { rnd } = ctx;
+      put(ctx, ctx.make('toilet'), rnd.shuffle(['bottom', 'top', 'left', 'right']), rnd.shuffle(ALIGNS));
+      put(ctx, ctx.make('vanity', { w: 45, l: 35 }), rnd.shuffle(WALLS), rnd.shuffle(['end', 'start', 'center']));
     },
 
     wardrobe(ctx) {
+      const { rnd } = ctx;
       for (let i = 0; i < 4; i++) {
-        if (!put(ctx, ctx.make('wardrobe', { w: 100 }), ['left', 'right', 'top', 'bottom'], ['start', 'end', 'center'])) break;
+        if (!put(ctx, ctx.make('wardrobe', { w: 100 }), rnd.shuffle(WALLS), rnd.shuffle(['start', 'end', 'center']))) break;
       }
     },
 
     hall(ctx) {
-      put(ctx, ctx.make('dresser', { w: 120 }), ['left', 'right', 'bottom', 'top'], ['center', 'start', 'end']);
-      put(ctx, ctx.make('chair'), ['right', 'left', 'bottom'], ['end', 'start']);
+      const { rnd } = ctx;
+      put(ctx, ctx.make('dresser', { w: rnd.pick([100, 120]) }), rnd.shuffle(WALLS), rnd.shuffle(ALIGNS));
+      if (rnd.chance(0.6)) put(ctx, ctx.make('chair'), rnd.shuffle(WALLS), rnd.shuffle(['end', 'start']));
+      if (rnd.chance(0.4)) corner(ctx, ctx.make('plant'));
     },
   };
 
