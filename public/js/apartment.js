@@ -2,7 +2,6 @@
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { THREE, M, ready, newRenderer, applyEnvironment } from './three/common.js';
 import * as walker from './three/walker.js';
-import * as V from './three/venetian.js';
 import { buildApartment, disposeApartment } from './apartment3d.js';
 
 const $ = (id) => document.getElementById(id);
@@ -148,29 +147,9 @@ function resize() {
   render();
 }
 
-// ---------- Прогулка ----------
+// ---------- Прогулка: тур по дому, начиная с этой квартиры ----------
 function enterWalk() {
-  const L = data.layout;
-  const items = furnished ? data.items : [];
-  const obstacles = [...L.solids, ...items];
-  const bounds = { width: L.w, length: L.d };
-  walker.enter({
-    height: Number($('userHeight').value),
-    ceiling: data.ceiling,
-    bounds,
-    obstacles,
-    spawn: window.Walk.spawnPoint(bounds, obstacles, window.Walk.PLAYER_RADIUS, L.spawn),
-    lookAt: L.lookAt,
-    title: t('aptTitle', { n: data.flat.number }),
-    onError: (key) => say('error', t(key)),
-    build: async () => {
-      await ready;
-      const walkScene = new THREE.Scene();
-      walkScene.add(V.skyDome(((data.flat.floor - 1) * building.floorHeight) / 100));
-      walkScene.add(buildApartment(data, { interior: true, furniture: furnished }));
-      return walkScene;
-    },
-  });
+  import('./tour.js').then((m) => m.startTour({ flatId: data.flat.id, height: Number($('userHeight').value) }));
 }
 
 // ---------- Запуск ----------

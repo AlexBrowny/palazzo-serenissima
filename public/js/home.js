@@ -83,5 +83,8 @@ document.querySelectorAll('[data-rooms]').forEach((b) =>
     if (facade) facade.setFilter(filter);
   })
 );
+document.getElementById('startTour').addEventListener('click', () => {
+  import('./tour.js').then((m) => m.startTour({ level: 1 }));
+});
 document.addEventListener('langchange', () => { if (building) { renderFacts(); renderRows(); } });
 main();

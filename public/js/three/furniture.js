@@ -14,7 +14,7 @@ const hashStr = (s) => {
 };
 
 // Набор деталей по материалам → группа сеток
-class Asm {
+export class Asm {
   constructor() {
     this.parts = new Map();
   }
@@ -44,11 +44,11 @@ class Asm {
     return this.put(key, g, x, y, z, rx, ry, rz);
   }
 
-  build(shadows = true) {
+  build(shadows = true, resolve = fm) {
     const group = new THREE.Group();
     for (const [key, list] of this.parts) {
       const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
-      const mesh = new THREE.Mesh(geo, fm(key));
+      const mesh = new THREE.Mesh(geo, resolve(key));
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
       group.add(mesh);

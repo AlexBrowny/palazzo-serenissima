@@ -3,12 +3,7 @@
 // Координаты как на плане: 1 см = 0.01 единицы сцены, x → X, y → Z.
 import { THREE, M } from './three/common.js';
 import * as V from './three/venetian.js';
-
-const CAR_PARTS = {
-  sedan: { body: [1.85, 0.55, 4.5], cabin: [1.55, 0.5, 2.3], cabinZ: -0.1 },
-  suv: { body: [1.95, 0.75, 4.6], cabin: [1.75, 0.65, 2.9], cabinZ: -0.25 },
-  coupe: { body: [1.85, 0.5, 4.3], cabin: [1.5, 0.42, 1.8], cabinZ: -0.2 },
-};
+import { Asm } from './three/furniture.js';
 
 function concreteTexture(w, h, seed, draw) {
   const c = document.createElement('canvas');
@@ -114,32 +109,113 @@ function signTexture(text, sub) {
   return tex;
 }
 
+// ---------- Машины ----------
+// Силуэт сбоку: доли длины (−0.5 корма … +0.5 капот) и высоты (0 … 1); боковой профиль выдавливается по ширине
+const PROFILES = {
+  super: { lower: [[-.5, .12], [-.5, .40], [-.30, .52], [.05, .50], [.30, .42], [.5, .30], [.5, .12]], cabin: [[-.22, .50], [-.08, .95], [.06, 1], [.24, .46]], wheel: 0.33 },
+  sport: { lower: [[-.5, .15], [-.5, .52], [-.34, .62], [-.05, .55], [.32, .50], [.5, .34], [.5, .15]], cabin: [[-.36, .60], [-.2, 1], [.02, .98], [.2, .54]], wheel: 0.34 },
+  gt: { lower: [[-.5, .17], [-.5, .58], [-.28, .66], [.12, .62], [.34, .56], [.5, .40], [.5, .17]], cabin: [[-.32, .64], [-.14, 1], [.1, .98], [.26, .6]], wheel: 0.35 },
+  sedan: { lower: [[-.5, .19], [-.5, .58], [-.2, .62], [.2, .60], [.5, .46], [.5, .19]], cabin: [[-.27, .60], [-.18, 1], [.1, 1], [.22, .60]], wheel: 0.36 },
+  suv: { lower: [[-.5, .17], [-.5, .70], [-.2, .72], [.3, .68], [.5, .5], [.5, .17]], cabin: [[-.44, .70], [-.4, 1], [.12, 1], [.27, .68]], wheel: 0.40 },
+  boxy: { lower: [[-.5, .17], [-.5, .78], [.34, .78], [.5, .7], [.5, .17]], cabin: [[-.5, .78], [-.5, 1], [.2, 1], [.28, .78]], wheel: 0.40 },
+};
+
+const carMats = new Map();
+function carMaterial(key) {
+  if (carMats.has(key)) return carMats.get(key);
+  let m;
+  if (key.startsWith('car:')) m = new THREE.MeshPhysicalMaterial({ color: key.slice(4), metalness: 0.18, roughness: 0.36, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+  else if (key === 'cglass') m = new THREE.MeshStandardMaterial({ color: 0x0c131a, roughness: 0.05, metalness: 0.7, side: THREE.DoubleSide });
+  else if (key === 'tire') m = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.95 });
+  else if (key === 'rim') m = new THREE.MeshStandardMaterial({ color: 0xcfd3d6, roughness: 0.2, metalness: 1 });
+  else if (key === 'head') m = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  else if (key === 'tail') m = new THREE.MeshBasicMaterial({ color: 0xd0121b });
+  else if (key === 'trim') m = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.5, metalness: 0.4 });
+  else if (key === 'plate') m = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: 0.6 });
+  else throw new Error('нет материала машины ' + key);
+  m.userData.shared = true;
+  carMats.set(key, m);
+  return m;
+}
+
+// Контур: низ по прямой, верх — гладкая кривая через заданные точки (как у настоящего кузова)
+function profileShape(points, L, H) {
+  const pt = points.map(([u, v]) => new THREE.Vector2(u * L, v * H));
+  const first = pt[0];
+  const last = pt[pt.length - 1];
+  const top = pt.slice(1, -1);
+  const curve = new THREE.SplineCurve([pt[1], ...top.slice(1)]);
+  const shape = new THREE.Shape();
+  shape.moveTo(first.x, first.y);
+  shape.lineTo(pt[1].x, pt[1].y);
+  curve.getPoints(40).forEach((p) => shape.lineTo(p.x, p.y));
+  shape.lineTo(last.x, last.y);
+  shape.closePath();
+  return shape;
+}
+
+function profileGeometry(points, L, H, W, bevel) {
+  const shape = profileShape(points, L, H);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: W - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 4 });
+  g.translate(0, 0, -(W - bevel * 2) / 2);
+  g.rotateY(-Math.PI / 2); // длина → +z, ширина → x
+  return g;
+}
+
+// Кузов: нижняя оболочка, остекление и крыша, четыре колеса, фары, решётка, номера
 function carMesh(car) {
-  const parts = CAR_PARTS[car.kind];
-  const g = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color: car.color, roughness: 0.3, metalness: 0.5 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x14202c, roughness: 0.1, metalness: 0.6 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(...parts.body), paint);
-  body.position.y = 0.22 + parts.body[1] / 2;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(...parts.cabin), glass);
-  cabin.position.set(0, 0.22 + parts.body[1] + parts.cabin[1] / 2 - 0.02, parts.cabinZ);
-  g.add(body, cabin);
-  const tire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+  const prof = PROFILES[car.kind] || PROFILES.sedan;
+  const L = (car.l - 10) / 100;
+  const W = (car.w - 10) / 100;
+  const H = car.height;
+  const paint = 'car:' + car.color;
+  const a = new Asm();
+  a.put(paint, profileGeometry(prof.lower, L, H, W, 0.1));
+  // верх кузова окрашен, стёкла — тёмные вставки по бокам, спереди и сзади
+  const CW = W * 0.9;
+  a.put(paint, profileGeometry(prof.cabin, L, H, CW, 0.05));
+  const cabin = prof.cabin;
+  const cu = cabin.reduce((m, p) => m + p[0], 0) / cabin.length;
+  const cv = cabin.reduce((m, p) => m + p[1], 0) / cabin.length;
+  const inset = cabin.map(([u, v], i) => (i === 0 || i === cabin.length - 1 ? [cu + (u - cu) * 0.9, cv + (v - cv) * 0.55 + 0.06] : [cu + (u - cu) * 0.8, cv + (v - cv) * 0.8]));
+  for (const sx of [-1, 1]) {
+    const side = profileGeometry(inset, L, H, 0.03, 0.005);
+    side.translate(sx * (CW / 2 + 0.018), 0, 0);
+    a.put('cglass', side);
+  }
+  const quad = (p0, p1, width) => { // стекло между двумя точками силуэта: лобовое и заднее
+    const g = new THREE.BufferGeometry();
+    const [z0, y0] = [p0[0] * L, p0[1] * H];
+    const [z1, y1] = [p1[0] * L, p1[1] * H];
+    const w2 = width / 2;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-w2, y0, z0, w2, y0, z0, w2, y1, z1, -w2, y0, z0, w2, y1, z1, -w2, y1, z1], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+    g.computeVertexNormals();
+    return g;
+  };
+  const n = cabin.length;
+  const front = quad(cabin[n - 2], cabin[n - 1], CW * 0.8);
+  const rear = quad(cabin[1], cabin[0], CW * 0.8);
+  for (const g of [front, rear]) { g.translate(0, 0, 0.012); a.put('cglass', g); }
+  const r = prof.wheel;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14), tire);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set((sx * parts.body[0]) / 2, 0.32, sz * (parts.body[2] / 2 - 0.85));
-      g.add(wheel);
+      const x = sx * (W / 2 - 0.1);
+      const z = sz * L * 0.31;
+      a.cyl('tire', r, r, 0.27, x, r, z, 0, Math.PI / 2, 22);
+      a.cyl('rim', r * 0.68, r * 0.68, 0.285, x, r, z, 0, Math.PI / 2, 18);
+      a.cyl('trim', r * 0.2, r * 0.2, 0.3, x, r, z, 0, Math.PI / 2, 10);
     }
   }
-  // фары: свет на «носу»
-  const head = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+  const frontY = prof.lower[prof.lower.length - 3][1] * H;
+  a.box('trim', W * 0.62, H * 0.1, 0.03, 0, frontY * 0.62, L / 2 + 0.005); // решётка / воздухозаборник
   for (const sx of [-1, 1]) {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.04), head);
-    lamp.position.set(sx * 0.6, 0.22 + parts.body[1] * 0.6, parts.body[2] / 2 + 0.01);
-    g.add(lamp);
+    a.box('head', W * 0.17, H * 0.045, 0.03, sx * W * 0.34, frontY * 0.9, L / 2 - 0.02);
+    a.box('tail', W * 0.3, H * 0.04, 0.03, sx * W * 0.28, prof.lower[1][1] * H * 0.82, -L / 2 + 0.005);
   }
+  a.box('plate', 0.52, 0.12, 0.012, 0, frontY * 0.42, L / 2 + 0.02);
+  a.box('plate', 0.52, 0.12, 0.012, 0, prof.lower[1][1] * H * 0.5, -L / 2 - 0.012);
+  const g = a.build(true, carMaterial);
   // капот к проезду: ряд A стоит носом на юг (+z), ряд B — на север
   g.rotation.y = car.facing === 'S' ? 0 : Math.PI;
   g.position.set((car.x + car.w / 2) * M, 0, (car.y + car.l / 2) * M);
@@ -224,7 +300,7 @@ export function buildParking(P, opts = {}) {
   };
   sideWall(lx, ly, wallT, ll);
   sideWall(lx + lw - wallT, ly, wallT, ll);
-  sideWall(lx, ly + ll - wallT, lw, wallT);
+  if (!opts.noBackWall) sideWall(lx, ly + ll - wallT, lw, wallT);
   // передняя стена со стрельчатой аркой
   {
     const ops = [V.openingGeometry({ kind: 'arch', w: lb.gap }, lb.w / 2)];
@@ -236,21 +312,23 @@ export function buildParking(P, opts = {}) {
     fr.position.set(lx, 0, ly - 0.03);
     group.add(fr);
   }
+  if (!opts.noBackWall) {
   // две двери лифтов на задней стене
-  const brass = V.material('brass');
-  const steel = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.25, metalness: 0.85 });
-  for (const dx of [-0.9, 0.9]) {
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.05), steel);
-    door.position.set(lx + lw / 2 + dx, 1.05, ly + ll - wallT - 0.03);
-    group.add(door);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.26, 2.2, 0.04), brass);
-    frame.position.set(lx + lw / 2 + dx, 1.1, ly + ll - wallT - 0.01);
-    group.add(frame);
+    const brass = V.material('brass');
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.25, metalness: 0.85 });
+    for (const dx of [-0.9, 0.9]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.05), steel);
+      door.position.set(lx + lw / 2 + dx, 1.05, ly + ll - wallT - 0.03);
+      group.add(door);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.26, 2.2, 0.04), brass);
+      frame.position.set(lx + lw / 2 + dx, 1.1, ly + ll - wallT - 0.01);
+      group.add(frame);
+    }
+    const lsign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTexture('ASCENSORI', '▲ ▼') }));
+    lsign.position.set(lx + lw / 2, 2.35, ly + ll - wallT - 0.045);
+    lsign.rotation.y = Math.PI;
+    group.add(lsign);
   }
-  const lsign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTexture('ASCENSORI', '▲ ▼') }));
-  lsign.position.set(lx + lw / 2, 2.35, ly + ll - wallT - 0.045);
-  lsign.rotation.y = Math.PI;
-  group.add(lsign);
   const lobbyCeil = new THREE.Mesh(new THREE.PlaneGeometry(lw, ll), V.material('plaster'));
   lobbyCeil.rotation.x = Math.PI / 2;
   lobbyCeil.position.set(lx + lw / 2, H - 0.01, ly + ll / 2);
@@ -311,8 +389,8 @@ export function buildParking(P, opts = {}) {
   group.add(new THREE.HemisphereLight(0xeef2f5, 0x6d6a64, interior ? 1.5 : 1.8));
   if (interior) {
     // несколько настоящих источников вдоль проезда
-    for (let x = 4; x < W; x += 12) {
-      const light = new THREE.PointLight(0xfff4de, 14, 0, 2);
+    for (let x = 3; x < W; x += 8) {
+      const light = new THREE.PointLight(0xfff4de, 24, 0, 2);
       light.position.set(x, H - 0.5, (P.rowDepth + P.aisle / 2) * M);
       group.add(light);
     }

@@ -353,6 +353,20 @@ export function buildEnvironment() {
   return group;
 }
 
+// Арки аркады первого этажа: стена, центр вдоль стены (см), ширина (см), высота (м)
+export function arcadeOpenings() {
+  const arcade = [];
+  for (let i = 0; i < 10; i++) {
+    const x = (2.5 + i * 5) * 100;
+    arcade.push({ wall: 'N', c: x, w: 300, h: 3.0 });
+    if (i !== 4 && i !== 5) arcade.push({ wall: 'S', c: x, w: 300, h: 3.0 });
+  }
+  arcade.push({ wall: 'S', c: 25 * 100, w: 520, h: 3.1 });
+  for (const z of [4, 10, 16]) arcade.push({ wall: 'W', c: z * 100, w: 300, h: 3.0 });
+  for (const z of [4, 10]) arcade.push({ wall: 'E', c: z * 100, w: 300, h: 3.0 });
+  return arcade;
+}
+
 // Оболочка здания. Окна ставятся ровно там, где они есть в планировках квартир (flats[].facade).
 // opts.skipFloor — этаж (1…N), который строится отдельно: на нём нет стен, окон и аркады оболочки.
 export function buildFacade(building, opts = {}) {
@@ -432,7 +446,7 @@ export function buildFacade(building, opts = {}) {
   for (let x = 0.7; x < W - 0.5; x += 1.25) { putMerlo(x, 0.17, 0); putMerlo(x, D - 0.17, 0); }
   for (let z = 1.3; z < D - 0.9; z += 1.25) { putMerlo(0.17, z, Math.PI / 2); putMerlo(W - 0.17, z, Math.PI / 2); }
   merlo.count = mi;
-  group.add(merlo);
+  if (opts.merli !== false) group.add(merlo);
 
   // дымоходы-«фумайоли»
   const chimGeo = cached('chimney', () => mergeGeometries([
@@ -511,15 +525,7 @@ export function buildFacade(building, opts = {}) {
 
   // аркада первого этажа
   if (skip !== 1) {
-    const arcade = [];
-    for (let i = 0; i < 10; i++) {
-      const x = (2.5 + i * 5) * 100;
-      arcade.push({ wall: 'N', c: x, w: 300, h: 3.0 });
-      if (i !== 4 && i !== 5) arcade.push({ wall: 'S', c: x, w: 300, h: 3.0 });
-    }
-    arcade.push({ wall: 'S', c: 25 * 100, w: 520, h: 3.1 });
-    for (const z of [4, 10, 16]) arcade.push({ wall: 'W', c: z * 100, w: 300, h: 3.0 });
-    for (const z of [4, 10]) arcade.push({ wall: 'E', c: z * 100, w: 300, h: 3.0 });
+    const arcade = arcadeOpenings();
     const { frame, glass } = archFrameAndGlass('arch');
     const frames = new THREE.InstancedMesh(frame, stone, arcade.length);
     const glasses = new THREE.InstancedMesh(glass, glassMat, arcade.length);

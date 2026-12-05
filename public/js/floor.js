@@ -125,6 +125,9 @@
       applyFilter();
     })
   );
+  $('startTour').addEventListener('click', () => {
+    import('./tour.js').then((m) => m.startTour({ level: floorNo }));
+  });
   document.addEventListener('langchange', render);
   document.addEventListener('keydown', (e) => {
     if (!building) return;

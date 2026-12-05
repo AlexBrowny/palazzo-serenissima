@@ -21,6 +21,7 @@
           <button type="button" data-rooms="2">2</button>
           <button type="button" data-rooms="3">3</button>
         </div>
+        <button type="button" class="btn primary wideBtn" id="startTour" data-i18n="walkFloor">Пройтись по этажу</button>
         <p class="hint" data-i18n="floorHint">Нажмите на квартиру, чтобы открыть её. Стрелки ↑ ↓ — другой этаж.</p>
       </section>
       <section class="card">
@@ -39,9 +40,19 @@
     </section>
   </main>
 
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
   <script src="js/i18n.js"></script>
   <script src="js/nav.js"></script>
+  <script src="js/rng.js"></script>
   <script src="js/geometry.js"></script>
+  <script src="js/walk.js"></script>
   <script src="js/plan2d.js"></script>
   <script src="js/floor.js"></script>
 </body>

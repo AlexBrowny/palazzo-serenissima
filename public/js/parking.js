@@ -1,8 +1,9 @@
 // Страница парковки: схема уровня −1, 3D-просмотр сверху, прогулка по парковке, поиск места.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, M, newRenderer } from './three/common.js';
+import { THREE, M, newRenderer, disposeTree, applyEnvironment } from './three/common.js';
 import * as walker from './three/walker.js';
 import { buildParking } from './parking3d.js';
+let carsGroup = null;
 
 const $ = (id) => document.getElementById(id);
 let P = null;
@@ -147,6 +148,7 @@ function initPreview() {
   }
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0xe7e0d2);
+  applyEnvironment(renderer, scene, 0.4);
   camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
   controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI * 0.49;
@@ -186,25 +188,9 @@ function resize() {
   render();
 }
 
-// ---------- Прогулка ----------
+// ---------- Прогулка: тур по дому, начиная с паркинга ----------
 function enterWalk() {
-  const bounds = { width: P.width, length: P.length };
-  walker.enter({
-    height: Number($('userHeight').value),
-    ceiling: P.ceiling,
-    bounds,
-    obstacles: P.obstacles,
-    spawn: window.Walk.spawnPoint(bounds, P.obstacles, window.Walk.PLAYER_RADIUS, P.spawn),
-    lookAt: P.lookAt,
-    title: t('parkingTitle'),
-    onError: (key) => say('error', t(key)),
-    build: async () => {
-      const s = new THREE.Scene();
-      s.background = new THREE.Color(0x2a2a2c);
-      s.add(buildParking(P, { interior: true }));
-      return s;
-    },
-  });
+  import('./tour.js').then((m) => m.startTour({ level: 0, parking: P, height: Number($('userHeight').value) }));
 }
 
 // ---------- Поиск места ----------
@@ -225,19 +211,29 @@ function findSpot() {
 
 async function main() {
   try {
-    P = await fetch('/api/parking').then((r) => r.json());
+    P = await fetch(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`).then((r) => r.json());
   } catch (e) {
     say('error', t('parkingError'));
     return;
   }
   renderFacts();
   if (initPreview()) {
-    scene.add(buildParking(P, { interior: false }));
+    carsGroup = buildParking(P, { interior: false });
+    scene.add(carsGroup);
     resize();
   }
   drawPlan();
 }
 
+// Случайная перестановка машин: сервер строит другой вариант парковки
+$('shuffleCars').addEventListener('click', async () => {
+  if (!P) return;
+  P = await fetch(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`).then((r) => r.json());
+  if (carsGroup) { scene.remove(carsGroup); disposeTree(carsGroup); }
+  if (scene) { carsGroup = buildParking(P, { interior: false }); scene.add(carsGroup); render(); }
+  renderFacts();
+  findSpot();
+});
 $('spotInput').addEventListener('input', findSpot);
 $('enter3d').addEventListener('click', () => { if (P) enterWalk(); });
 document.addEventListener('langchange', () => { renderFacts(); drawPlan(); });
