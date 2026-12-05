@@ -29,7 +29,6 @@
       if (saved && saved.room && Array.isArray(saved.items)) {
         state.room = saved.room;
         state.items = saved.items;
-        state.lang = saved.lang || 'ru';
       }
     } catch (e) { /* хранилище недоступно — начинаем с пустого плана */ }
   }
@@ -283,7 +282,13 @@
 
   // ---------- Запуск ----------
   load();
+  state.lang = window.UILang.get();
   setLang(state.lang);
+
+  // ?w=&l=&h= — размеры комнаты из карточки квартиры (см)
+  const q = new URLSearchParams(location.search);
+  const qRoom = { width: readSize(q.get('w')), length: readSize(q.get('l')), height: readSize(q.get('h')) };
+  if (qRoom.width && qRoom.length && qRoom.height) state.room = qRoom;
   renderRoomForm();
 
   const planner = createPlanner($('plan'), {
@@ -309,16 +314,13 @@
   $('findBtn').addEventListener('click', findForSelected);
   $('deleteBtn').addEventListener('click', deleteSelected);
 
-  document.querySelectorAll('[data-lang]').forEach((b) =>
-    b.addEventListener('click', () => {
-      state.lang = b.dataset.lang;
-      setLang(state.lang);
-      renderCatalog();
-      renderMessage();
-      save();
-      render();
-    })
-  );
+  document.addEventListener('langchange', (e) => {
+    state.lang = e.detail;
+    renderCatalog();
+    renderMessage();
+    save();
+    render();
+  });
 
   document.addEventListener('keydown', (e) => {
     if (document.documentElement.classList.contains('in3d')) return; // в 3D свои клавиши

@@ -2,6 +2,11 @@
 const I18N = {
   ru: {
     title: 'Мебель на заказ: планировщик комнаты',
+    plannerTitle: 'Планировщик комнаты',
+    brand: 'Palazzo Serenissima',
+    navHouse: 'Дом',
+    navParking: 'Парковка',
+    navPlanner: 'Планировщик',
     room: 'Комната',
     width: 'Ширина, см',
     length: 'Длина, см',
@@ -56,6 +61,11 @@ const I18N = {
   },
   uz: {
     title: 'Buyurtma mebel: xona rejasi',
+    plannerTitle: 'Xona rejalashtiruvchisi',
+    brand: 'Palazzo Serenissima',
+    navHouse: 'Uy',
+    navParking: 'Avtoturargoh',
+    navPlanner: 'Rejalashtiruvchi',
     room: 'Xona',
     width: 'Eni, sm',
     length: 'Uzunligi, sm',
@@ -125,7 +135,7 @@ function setLang(lang) {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
-  document.title = t('title');
+  document.title = t(document.documentElement.dataset.title || 'title');
   document.querySelectorAll('[data-lang]').forEach((b) => {
     b.classList.toggle('active', b.dataset.lang === currentLang);
   });

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-title="plannerTitle" data-page="planner">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,13 +7,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <h1 data-i18n="title">Мебель на заказ: планировщик комнаты</h1>
-    <div class="lang" role="group" aria-label="Язык / Til">
-      <button type="button" data-lang="ru">RU</button>
-      <button type="button" data-lang="uz">UZ</button>
-    </div>
-  </header>
+  <header class="top" id="topbar"></header>
 
   <main class="layout">
     <aside class="panel">
@@ -76,23 +70,6 @@
     </section>
   </main>
 
-  <div id="scene3d" class="scene3d" hidden>
-    <canvas id="canvas3d"></canvas>
-    <div class="crosshair"></div>
-    <div id="hud3d" class="hud3d">
-      <div class="hudCard">
-        <h2 data-i18n="hudTitle">Комната в 3D</h2>
-        <p data-i18n="hudHelp">Кликните, чтобы начать.</p>
-        <p id="hudInfo" class="hudInfo"></p>
-        <p id="hudWarn" class="hudWarn"></p>
-        <div class="hudButtons">
-          <button type="button" class="btn primary" id="start3d" data-i18n="hudStart">Начать</button>
-          <button type="button" class="btn" id="exit3d" data-i18n="exit3d">Выйти</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script type="importmap">
     {
       "imports": {
@@ -102,6 +79,7 @@
     }
   </script>
   <script src="js/i18n.js"></script>
+  <script src="js/nav.js"></script>
   <script src="js/geometry.js"></script>
   <script src="js/walk.js"></script>
   <script src="js/planner.js"></script>
