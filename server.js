@@ -1,6 +1,8 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const Building = require('./public/js/building.js');
+const Furnish = require('./public/js/furnish.js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -9,6 +11,13 @@ const CATALOG = path.join(__dirname, 'catalog.json');
 app.use(express.static(path.join(__dirname, 'public')));
 // Three.js из локального node_modules: без CDN и интернета
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
+
+// Дом и парковка считаются один раз при старте: планировки зависят только от building.json
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'building.json'), 'utf8'));
+const catalog = JSON.parse(fs.readFileSync(CATALOG, 'utf8'));
+const building = Building.buildBuilding(config);
+const parking = Building.buildParking(config);
+const furnitureCache = new Map();
 
 app.get('/api/catalog', (req, res) => {
   fs.readFile(CATALOG, 'utf8', (err, text) => {
@@ -21,6 +30,28 @@ app.get('/api/catalog', (req, res) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Планировщик комнаты: http://localhost:${PORT}`);
+// Сводка: этажи и квартиры без полных планировок
+app.get('/api/building', (req, res) => {
+  res.json(building.summary());
 });
+
+// Квартира целиком: планировка и мебель
+app.get('/api/apartments/:id', (req, res) => {
+  const flat = building.flat(req.params.id);
+  if (!flat) return res.status(404).json({ error: 'apartment not found' });
+  const layout = building.layoutOf(flat.id);
+  if (!furnitureCache.has(flat.id)) furnitureCache.set(flat.id, Furnish.furnish(layout, catalog, config.seed));
+  res.json({ flat, layout, items: furnitureCache.get(flat.id), ceiling: config.ceiling });
+});
+
+app.get('/api/parking', (req, res) => {
+  res.json(parking);
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`${config.name.ru}: http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
