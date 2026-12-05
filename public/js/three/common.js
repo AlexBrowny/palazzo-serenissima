@@ -3,6 +3,8 @@
 // Координаты: 1 см = 0.01 единицы сцены. X плана → X сцены, Y плана → Z сцены, высота → Y.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildFurniture } from './furniture.js';
 
 export { THREE };
 export const M = 0.01;
@@ -88,9 +90,39 @@ export function woodTexture() {
   return tex;
 }
 
-// Модель подгоняется ровно под w × h × l. tint: null | 'bad' (красный) | 'selected' (подсветка).
-// Если модели нет, рисуется короб цвета c.color из каталога.
+// Подсветка предмета: 'bad' — красный, 'selected' — синеватое свечение. Материалы копируются.
+function applyTint(outer, tint) {
+  outer.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = mats(o).map((m) => {
+      const t = m.clone();
+      t.userData = {}; // своя копия — её освобождаем
+      if (tint === 'bad') {
+        t.color = new THREE.Color(0xd33a3a);
+        t.emissive = new THREE.Color(0x400808);
+        t.map = null;
+      } else {
+        t.emissive = new THREE.Color(0x1d3f8f);
+        t.emissiveIntensity = 0.55;
+      }
+      return t;
+    });
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+}
+
+// Предмет: процедурная модель (дерево, ткань, керамика…) или, если для типа её нет, модель из каталога,
+// подогнанная ровно под w × h × l. tint: null | 'bad' | 'selected'.
 export function makeFurniture(item, tint) {
+  const built = buildFurniture(item);
+  if (built) {
+    const outer = new THREE.Group();
+    outer.add(built);
+    outer.userData.item = item;
+    if (tint) applyTint(outer, tint);
+    return outer;
+  }
+
   const c = catalogByType.get(item.type);
   const source = c && c.model ? models.get(c.model) : null;
   const inner = source
@@ -123,22 +155,8 @@ export function makeFurniture(item, tint) {
     if (!o.isMesh) return;
     o.castShadow = true;
     o.receiveShadow = true;
-    if (tint) {
-      o.material = mats(o).map((m) => {
-        const t = m.clone();
-        t.userData = {}; // своя копия — её освобождаем
-        if (tint === 'bad') {
-          t.color = new THREE.Color(0xd33a3a);
-          t.emissive = new THREE.Color(0x400808);
-        } else {
-          t.emissive = new THREE.Color(0x1d3f8f);
-          t.emissiveIntensity = 0.55;
-        }
-        return t;
-      });
-      if (o.material.length === 1) o.material = o.material[0];
-    }
   });
+  if (tint) applyTint(outer, tint);
   return outer;
 }
 
@@ -149,4 +167,16 @@ export function placeFurniture(obj, item) {
   obj.rotation.y = THREE.MathUtils.degToRad(item.rot || 0);
   obj.position.set((f.x + f.w / 2) * M, 0, (f.y + f.l / 2) * M);
   obj.userData.item = item;
+}
+
+// Окружение для отражений (хром, стекло, керамика): общая карта на страницу.
+let envMap = null;
+export function applyEnvironment(renderer, scene, intensity = 0.4) {
+  if (!envMap) {
+    const pm = new THREE.PMREMGenerator(renderer);
+    envMap = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    pm.dispose();
+  }
+  scene.environment = envMap;
+  scene.environmentIntensity = intensity;
 }

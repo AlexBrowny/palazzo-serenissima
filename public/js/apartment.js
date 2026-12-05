@@ -1,6 +1,6 @@
 // Страница квартиры: карточка, 2D-схема, 3D-просмотр в разрезе, прогулка по квартире.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, M, ready, newRenderer } from './three/common.js';
+import { THREE, M, ready, newRenderer, applyEnvironment } from './three/common.js';
 import * as walker from './three/walker.js';
 import * as V from './three/venetian.js';
 import { buildApartment, disposeApartment } from './apartment3d.js';
@@ -97,6 +97,7 @@ function initPreview() {
   }
   renderer.localClippingEnabled = true;
   scene = new THREE.Scene();
+  applyEnvironment(renderer, scene, 0.35);
   scene.background = new THREE.Color(0xeae3d5);
   camera = new THREE.PerspectiveCamera(45, 1, 0.05, 1000);
   controls = new OrbitControls(camera, canvas);
@@ -207,6 +208,24 @@ document.querySelectorAll('[data-furn]').forEach((b) =>
     if (apt) { apt.userData.furniture.visible = furnished; render(); }
   })
 );
+// Случайная перестановка мебели: сервер возвращает другой вариант расстановки
+let shuffling = false;
+$('shuffle').addEventListener('click', async () => {
+  if (!data || shuffling) return;
+  shuffling = true;
+  try {
+    const next = await fetch(`/api/apartments/${encodeURIComponent(id)}?variant=${Math.floor(Math.random() * 1e6)}`).then((r) => r.json());
+    data.items = next.items;
+    data.variant = next.variant;
+    drawPlan();
+    if (apt) { apt.userData.setItems(data.items); render(); }
+    say('ok', t('shuffled'));
+  } catch (e) {
+    say('error', t('aptNotFound'));
+  } finally {
+    shuffling = false;
+  }
+});
 $('enter3d').addEventListener('click', () => { if (data) enterWalk(); });
 document.addEventListener('langchange', () => { renderCard(); drawPlan(); });
 window.__apt = { get data() { return data; } };

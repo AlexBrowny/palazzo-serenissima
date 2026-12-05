@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { M } from './common.js';
 
 const cache = new Map();
-const TILE_M = 1.6; // одна плитка текстуры = 1,6 м
+export const TILE_M = 1.6; // одна плитка текстуры = 1,6 м
 
-function canvasTexture(size, draw) {
+export function canvasTexture(size, draw) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   draw(c.getContext('2d'), size);
@@ -21,7 +21,7 @@ function canvasTexture(size, draw) {
 }
 
 // Нарисовать фигуру там, где она заходит за край, ещё и с противоположной стороны: плитка бесшовная
-function wrapDraw(size, x, y, r, fn) {
+export function wrapDraw(size, x, y, r, fn) {
   for (const dx of [-size, 0, size]) {
     for (const dy of [-size, 0, size]) {
       if (x + dx + r >= 0 && x + dx - r <= size && y + dy + r >= 0 && y + dy - r <= size) fn(x + dx, y + dy);
@@ -71,8 +71,17 @@ const MAKERS = {
     g.fillRect(0, 0, S, S);
     const plank = (x, y, w, h) => {
       const base = 118 + rnd.int(-14, 14);
-      g.fillStyle = `rgb(${base + 52}, ${base + 8}, ${base - 40})`;
+      g.fillStyle = `rgb(${base + 42}, ${base + 14}, ${base - 22})`;
       g.fillRect(x + 1, y + 1, w - 2, h - 2);
+      g.strokeStyle = 'rgba(70, 40, 15, 0.16)';
+      g.lineWidth = 1;
+      const long = w > h;
+      for (let k = 0; k < 4; k++) {
+        const o = 4 + rnd.next() * ((long ? h : w) - 8);
+        g.beginPath();
+        if (long) { g.moveTo(x + 2, y + o); g.lineTo(x + w - 2, y + o + (rnd.next() - 0.5) * 3); } else { g.moveTo(x + o, y + 2); g.lineTo(x + o + (rnd.next() - 0.5) * 3, y + h - 2); }
+        g.stroke();
+      }
       g.fillStyle = 'rgba(255, 235, 200, 0.10)';
       g.fillRect(x + 1, y + 1, w - 2, 3);
       g.strokeStyle = 'rgba(40, 22, 8, 0.55)';
@@ -305,7 +314,7 @@ export const pts = (contour) => {
 export function openingGeometry(op, u) {
   const cx = u * M;
   const w = op.w * M;
-  const out = { span: [cx - w / 2, cx + w / 2], notch: null, holes: [], frame: null, glass: null };
+  const out = { kind: op.kind, span: [cx - w / 2, cx + w / 2], notch: null, holes: [], frame: null, glass: null };
 
   if (op.kind === 'door' || op.kind === 'entrance') {
     const h = (op.kind === 'entrance' ? 225 : 212) * M;
