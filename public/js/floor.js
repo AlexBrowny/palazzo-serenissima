@@ -70,6 +70,12 @@
       link.querySelector('b').textContent = f.number;
       link.querySelector('i').textContent = `${f.rooms}${t('roomsShort')} · ${fmt(f.area.total)} ${t('m2')}`;
       link.title = `${t('aptTitle', { n: f.number })} · ${f.corner ? t('cornerFlat') : t('rowFlat')}`;
+      if (f.sale) {
+        const price = `${f.sale.price.toLocaleString('ru-RU')} ${t('currency')}`;
+        link.title += f.sale.status === 'sold' ? ` · ${t('statusSold')}` : ` · ${price}`;
+        link.classList.toggle('sold', f.sale.status === 'sold');
+        if (f.sale.status === 'sold') link.querySelector('i').textContent += ` · ${t('statusSold')}`;
+      }
       plan.appendChild(link);
       canvases.push({ canvas: link.querySelector('canvas'), entry, link });
     }

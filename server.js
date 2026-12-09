@@ -3,10 +3,12 @@ const fs = require('fs');
 const path = require('path');
 const Building = require('./public/js/building.js');
 const Furnish = require('./public/js/furnish.js');
+const Sales = require('./sales.js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CATALOG = path.join(__dirname, 'catalog.json');
+const APARTMENTS = path.join(__dirname, 'apartments.json');
 
 app.use(express.static(path.join(__dirname, 'public')));
 // Three.js из локального node_modules: без CDN и интернета
@@ -16,6 +18,10 @@ app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'th
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'building.json'), 'utf8'));
 const catalog = JSON.parse(fs.readFileSync(CATALOG, 'utf8'));
 const building = Building.buildBuilding(config);
+// Цена и статус квартир — из apartments.json; читаются при старте, неверный файл останавливает сервер
+const apartments = Sales.loadApartments(APARTMENTS);
+const saleByNumber = Sales.indexByNumber(apartments);
+const withSale = (flat) => Sales.withSale(flat, saleByNumber);
 const parking = Building.buildParking(config);
 const furnitureCache = new Map();
 const parkingCache = new Map();
@@ -58,7 +64,13 @@ app.get('/api/catalog', (req, res) => {
 
 // Сводка: этажи и квартиры без полных планировок
 app.get('/api/building', (req, res) => {
-  res.json(building.summary());
+  const summary = building.summary();
+  res.json({ ...summary, flats: summary.flats.map(withSale) });
+});
+
+// Список квартир из apartments.json: номер, площадь, этаж, цена в сумах, статус
+app.get('/api/apartments', (req, res) => {
+  res.json(apartments);
 });
 
 // Квартира целиком: планировка и мебель
@@ -66,7 +78,7 @@ app.get('/api/apartments/:id', (req, res) => {
   if (!APARTMENT_ID.test(req.params.id)) return badRequest(res, 'apartment id must look like 07-03');
   const variant = parseVariant(req.query.variant);
   if (variant === null) return badVariant(res);
-  const flat = building.flat(req.params.id);
+  const flat = withSale(building.flat(req.params.id));
   if (!flat) return res.status(404).json({ error: 'apartment not found' });
   res.json({ flat, layout: building.layoutOf(flat.id), items: itemsOf(flat.id, variant), variant, ceiling: config.ceiling });
 });
@@ -81,7 +93,7 @@ app.get('/api/floors/:n', (req, res) => {
     floor,
     ceiling: config.ceiling,
     flats: floor.flats.map((id) => ({
-      flat: building.flat(id),
+      flat: withSale(building.flat(id)),
       layout: building.layoutOf(id),
       ...(withItems ? { items: itemsOf(id, 0), variant: 0 } : {}),
     })),

@@ -17,6 +17,7 @@ try { furnished = localStorage.getItem(FURN_KEY) !== '0'; } catch (e) { /* по 
 walker.bindHeightInput($('userHeight'));
 
 const fmt = (v) => v.toFixed(1).replace('.', ',');
+const formatPrice = (v) => v.toLocaleString('ru-RU');
 const say = (kind, text) => {
   const el = $('message');
   el.className = 'message' + (kind ? ' ' + kind : '');
@@ -41,6 +42,11 @@ function renderCard() {
     [t('factCeiling'), `${(data.ceiling / 100).toFixed(2).replace('.', ',')} ${t('m')}`],
     [t('factWindows'), flat.corner ? t('windowsTwo') : t('windowsOne')],
   ];
+  // цена и статус есть только у квартир из apartments.json
+  if (flat.sale) {
+    facts.push([t('factPrice'), `${formatPrice(flat.sale.price)} ${t('currency')}`]);
+    facts.push([t('factStatus'), t(flat.sale.status === 'sold' ? 'statusSold' : 'statusForSale')]);
+  }
   $('facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
   // соседние квартиры на этаже

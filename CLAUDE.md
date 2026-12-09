@@ -42,7 +42,8 @@
   на плане этажа повёрнуты на 180° (`flat.origin`, `flat.rot180`), южные — нет.
 - Мебель: `furnish(apt, catalog, seed, variant)`; variant — номер случайной перестановки. После расстановки проверяется
   проход: от каждой двери можно дойти до остальных дверей и до середины комнаты, иначе лишняя мебель убирается.
-- Сервер (`server.js`): `/api/building`, `/api/floors/:n[?items=1]`, `/api/apartments/:id[?variant=N]`, `/api/parking[?variant=N]`, `/api/catalog`.
+- Цена и статус: `apartments.json` в корне (массив `{ number, area, floor, price, status }`, status — `for_sale` или `sold`), читает и проверяет `sales.js`, сервер добавляет `flat.sale` в ответы API.
+- Сервер (`server.js`): `/api/apartments` (содержимое apartments.json), `/api/building`, `/api/floors/:n[?items=1]`, `/api/apartments/:id[?variant=N]`, `/api/parking[?variant=N]`, `/api/catalog`.
 - Устройство квартиры: входная полоса (прихожая, санузел, гардеробная) → галерея → жилые комнаты у фасада.
   Угловая квартира — салотто (кухня-гостиная на всю глубину, окна на два фасада) и хозяйская спальня с ванной.
 

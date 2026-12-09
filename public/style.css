@@ -323,7 +323,7 @@ html.in3d, html.in3d body { overflow: hidden; }
 .fpFlat canvas { display: block; width: 100%; height: 100%; }
 .fpFlat:hover { z-index: 2; box-shadow: 0 0 0 3px var(--gold), 0 6px 18px rgba(0, 0, 0, .25); }
 .fpFlat.dim { opacity: .22; }
-.fpLabel {
+.fpFlat.sold canvas { filter: grayscale(.85) opacity(.6); }.fpLabel {
   position: absolute;
   left: 50%;
   top: 50%;

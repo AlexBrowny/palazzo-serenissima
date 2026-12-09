@@ -1,0 +1,107 @@
+[
+  {
+    "number": 206,
+    "area": 58.5,
+    "floor": 2,
+    "price": 1608800000,
+    "status": "sold"
+  },
+  {
+    "number": 303,
+    "area": 54,
+    "floor": 3,
+    "price": 1539000000,
+    "status": "for_sale"
+  },
+  {
+    "number": 405,
+    "area": 103.5,
+    "floor": 4,
+    "price": 2898000000,
+    "status": "sold"
+  },
+  {
+    "number": 503,
+    "area": 99,
+    "floor": 5,
+    "price": 2871000000,
+    "status": "for_sale"
+  },
+  {
+    "number": 603,
+    "area": 103.5,
+    "floor": 6,
+    "price": 3053300000,
+    "status": "for_sale"
+  },
+  {
+    "number": 703,
+    "area": 94.5,
+    "floor": 7,
+    "price": 2929500000,
+    "status": "sold"
+  },
+  {
+    "number": 804,
+    "area": 54,
+    "floor": 8,
+    "price": 1809000000,
+    "status": "for_sale"
+  },
+  {
+    "number": 901,
+    "area": 126,
+    "floor": 9,
+    "price": 4095000000,
+    "status": "for_sale"
+  },
+  {
+    "number": 1005,
+    "area": 117,
+    "floor": 10,
+    "price": 3919500000,
+    "status": "sold"
+  },
+  {
+    "number": 1103,
+    "area": 94.5,
+    "floor": 11,
+    "price": 3307500000,
+    "status": "for_sale"
+  },
+  {
+    "number": 1203,
+    "area": 58.5,
+    "floor": 12,
+    "price": 2193800000,
+    "status": "for_sale"
+  },
+  {
+    "number": 1302,
+    "area": 112.5,
+    "floor": 13,
+    "price": 4106300000,
+    "status": "for_sale"
+  },
+  {
+    "number": 1402,
+    "area": 81,
+    "floor": 14,
+    "price": 3078000000,
+    "status": "sold"
+  },
+  {
+    "number": 1509,
+    "area": 126,
+    "floor": 15,
+    "price": 4851000000,
+    "status": "for_sale"
+  },
+  {
+    "number": 1606,
+    "area": 126,
+    "floor": 16,
+    "price": 4977000000,
+    "status": "for_sale"
+  }
+]
