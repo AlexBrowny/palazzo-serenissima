@@ -32,7 +32,7 @@ export function createView(canvas, opts = {}) {
     composer = new EffectComposer(renderer);
     renderPass = new RenderPass(new THREE.Scene(), new THREE.Camera());
     // порог выше 1: светятся только по-настоящему яркие светодиоды и окна, а не освещённые белые стены
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), strength, opts.radius != null ? opts.radius : 0.55, opts.threshold != null ? opts.threshold : 1.6);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), strength, opts.radius != null ? opts.radius : 0.4, opts.threshold != null ? opts.threshold : 1.6);
     composer.addPass(renderPass);
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());

@@ -345,41 +345,74 @@ function roof(n, ctx, level) {
   const D = P.depth;
   const H = ctx.ceiling * M;
 
-  // терраса: плитка; парапет, зубцы и альтана — в оболочке фасада, здесь только столкновения
-  group.add(platePlane(W * M, D * M, fm('tile:floorCotto'), (W / 2) * M, 0.003, (D / 2) * M));
+  // терраса: керамогранит с проёмом над лестницей и деревянный настил лаунжа;
+  // стеклянный парапет — в оболочке фасада, здесь только столкновения
+  {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0); s.lineTo(W * M, 0); s.lineTo(W * M, -D * M); s.lineTo(0, -D * M); s.closePath();
+    const hole = new THREE.Path(); // марши лестницы приходят снизу — пол над ними вырезан
+    hole.moveTo(2312 * M, -1220 * M); hole.lineTo(2548 * M, -1220 * M); hole.lineTo(2548 * M, -1625 * M); hole.lineTo(2312 * M, -1625 * M); hole.closePath();
+    s.holes.push(hole);
+    const geo = new THREE.ShapeGeometry(s);
+    geo.rotateX(-Math.PI / 2); // UV у ShapeGeometry — те же метры, что и у контура
+    const floor = new THREE.Mesh(geo, V.material('porcelain'));
+    floor.position.y = 0.003;
+    floor.receiveShadow = true;
+    group.add(floor);
+  }
+  group.add(platePlane(14, 12, V.material('oak'), 37, 0.008, 10));
+  const deckLed = V.ledStrip(14, 'warm', 0.015, 0.03);
+  deckLed.position.set(37, 0.02, 4);
+  group.add(deckLed);
   obstacles.push(rect(0, 0, W, 34), rect(0, D - 34, W, 34), rect(0, 0, 34, D), rect(W - 34, 0, 34, D));
 
-  // домик над ядром: холл перед лифтами, дверь на террасу
+  // стеклянный павильон над ядром: холл перед лифтами, стеклянная дверь на террасу
   const hx0 = 1950;
   const hx1 = 2620;
   const hy0 = 850;
   const hy1 = 1100;
   const hall = new THREE.Group();
-  hall.add(platePlane((hx1 - hx0) * M, (hy1 - hy0) * M, fm('tile:checker'), ((hx0 + hx1) / 2) * M, 0.005, ((hy0 + hy1) / 2) * M));
-  hall.add(platePlane((hx1 - hx0) * M, (hy1 - hy0) * M, V.material('plaster'), ((hx0 + hx1) / 2) * M, H, ((hy0 + hy1) / 2) * M, Math.PI / 2, false));
-  // потолок и крыша над ядром
-  const coreRoof = new THREE.Mesh(new THREE.BoxGeometry((CORE.x1 - hx0 + 20) * M, 0.3, (1640 - hy0) * M), V.material('stone'));
+  hall.add(platePlane((hx1 - hx0) * M, (hy1 - hy0) * M, V.material('graphiteStone'), ((hx0 + hx1) / 2) * M, 0.005, ((hy0 + hy1) / 2) * M));
+  hall.add(platePlane((hx1 - hx0) * M, (hy1 - hy0) * M, V.material('ceilingWhite'), ((hx0 + hx1) / 2) * M, H, ((hy0 + hy1) / 2) * M, Math.PI / 2, false));
+  // плита над павильоном и ядром с тёплой светодиодной кромкой
+  const coreRoof = new THREE.Mesh(new THREE.BoxGeometry((CORE.x1 - hx0 + 40) * M, 0.3, (1640 - hy0 + 30) * M), V.material('whiteComposite'));
   coreRoof.position.set(((hx0 + CORE.x1 + 20) / 2) * M, H + 0.15, ((hy0 + 1640) / 2) * M);
   hall.add(coreRoof);
+  const roofLed = V.ledStrip((CORE.x1 - hx0 + 40) * M, 'warm', 0.02, 0.03);
+  roofLed.position.set(((hx0 + CORE.x1 + 20) / 2) * M, H + 0.01, (hy0 - 16) * M);
+  hall.add(roofLed);
   const wallT = 20;
-  const paper = fm('paper:champagne');
-  // западная и восточная стены холла
+  const glass = V.material('glass');
+  const frameMat = V.material('blackMetal');
+  // западная и восточная стены холла: стекло в чёрных стойках
   for (const [x, ] of [[hx0], [hx1 - wallT]]) {
-    const m = new THREE.Mesh(V.scaleUV(new THREE.BoxGeometry(wallT * M, H, (hy1 - hy0) * M), 2.5, 3), paper);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, H, (hy1 - hy0) * M), glass);
     m.position.set((x + wallT / 2) * M, H / 2, ((hy0 + hy1) / 2) * M);
     hall.add(m);
+    for (const y of [hy0, hy1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, H, 0.06), frameMat);
+      post.position.set((x + wallT / 2) * M, H / 2, y * M);
+      hall.add(post);
+    }
     obstacles.push(rect(x, hy0, wallT, hy1 - hy0));
   }
-  // северная стена с дверью на террасу
+  // северная стена с дверью на террасу: стекло, проём в чёрной раме
   const doorX = 2100;
   const ops = [V.openingGeometry({ kind: 'door', w: 100 }, doorX - hx0)];
-  wallSlab(hall, 'x', hx0, hx1 - hx0, hy0, wallT, H, paper, ops);
-  addOpeningFrames(hall, 'x', hx0, ops, hy0 + wallT / 2, wallT);
+  wallSlab(hall, 'x', hx0, hx1 - hx0, hy0 + wallT / 2 - 1, 2, H, glass, ops);
+  for (const op of ops) {
+    const fr = new THREE.Mesh(V.frameGeometry(op.frame, (wallT + 6) * M), frameMat);
+    V.placeOnWall(fr, 'x', hx0, hy0 - 3, wallT + 6);
+    hall.add(fr);
+  }
   const leafPivot = new THREE.Group();
   leafPivot.position.set((doorX - 50) * M, 0, (hy0 + wallT / 2) * M);
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.1, 0.04), fm('doorDark'));
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.1, 0.03), glass);
   leaf.position.set(0.49, 1.06, 0);
   leafPivot.add(leaf);
+  const leafFrame = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.1, 0.05), frameMat); // ребро с ручкой
+  leafFrame.position.set(0.95, 1.06, 0);
+  leafPivot.add(leafFrame);
   hall.add(leafPivot);
   const doorBlock = rect(doorX - 50, hy0, 100, wallT);
   obstacles.push(rect(hx0, hy0, doorX - 50 - hx0, wallT), rect(doorX + 50, hy0, hx1 - doorX - 50, wallT), doorBlock);
@@ -390,18 +423,26 @@ function roof(n, ctx, level) {
   group.add(hall);
   level.roofDoor = roofDoor;
 
-  // под альтаной можно ходить, но опоры и дымоходы — препятствия
-  for (const [x, y] of [[450, 250], [450, 650], [1150, 250], [1150, 650]]) obstacles.push(rect(x - 15, y - 15, 30, 30));
-  for (const c of (ctx.chimneys || [])) obstacles.push(rect(c.x * 100 - 45, c.z * 100 - 45, 90, 90));
-  // кадки с растениями и скамьи на террасе
+  // тёплый свет над лаунжем (лампы забирает пул тура)
+  for (const x of [3300, 4100]) {
+    const l = new THREE.PointLight(0xffe4c4, 8, 0, 2);
+    l.position.set(x * M, 2.6, 1000 * M);
+    group.add(l);
+  }
+  // зелень и лаунж на настиле, кадки по периметру западной части
   placeItems(group, obstacles, [
-    { type: 'plant', w: 70, l: 70, h: 170, x: 1400, y: 400, rot: 0 },
-    { type: 'plant', w: 70, l: 70, h: 170, x: 3200, y: 400, rot: 0 },
-    { type: 'plant', w: 70, l: 70, h: 170, x: 3800, y: 1650, rot: 0 },
-    { type: 'plant', w: 70, l: 70, h: 170, x: 4500, y: 1650, rot: 0 },
-    { type: 'sofa', w: 200, l: 90, h: 85, x: 3300, y: 1700, rot: 180 },
-    { type: 'table', w: 110, l: 60, h: 45, x: 3350, y: 1520, rot: 0 },
-  ], (it) => `roof-${it.type}-${it.x}`);
+    { type: 'plant', w: 70, l: 70, h: 170, x: 3065, y: 435, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 4265, y: 435, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 3065, y: 1495, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 4265, y: 1495, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 765, y: 365, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 1265, y: 365, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 765, y: 1565, rot: 0 },
+    { type: 'plant', w: 70, l: 70, h: 170, x: 1265, y: 1565, rot: 0 },
+    { type: 'sofa', w: 200, l: 90, h: 85, x: 3450, y: 640, rot: 0 },
+    { type: 'sofa', w: 200, l: 90, h: 85, x: 3450, y: 1280, rot: 180 },
+    { type: 'table', w: 110, l: 60, h: 45, x: 3495, y: 980, rot: 0 },
+  ], (it) => `roof-${it.type}-${it.x}-${it.y}`);
 }
 
 // ---------------------------------------------------------------------------------------------

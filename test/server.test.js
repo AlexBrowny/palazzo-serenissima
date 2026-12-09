@@ -24,6 +24,10 @@ test('/api/building: этажи и квартиры', async () => {
   assert.ok(body.flats.length > 100);
   assert.ok(body.flats.every((f) => f.rooms >= 1 && f.rooms <= 3 && f.facade.length > 0));
   assert.equal(body.flats[0].layout, undefined, 'полных планировок в сводке нет');
+  // балконы-консоли для 3D-фасада: только у существующих квартир, на северном и южном фасадах
+  assert.ok(body.balconies.length > 50);
+  const ids = new Set(body.flats.map((f) => f.id));
+  assert.ok(body.balconies.every((b) => ids.has(b.flat) && (b.side === 'N' || b.side === 'S') && b.w > 0));
 });
 
 test('/api/apartments/:id: планировка и мебель', async () => {

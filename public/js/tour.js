@@ -2,6 +2,7 @@
 // переставить мебель, спуститься и подняться на лифте или по лестнице, выйти на крышу.
 // Координаты везде — на плане этажа (см); у каждого уровня n высота пола (n − 1) · 3,3 м.
 import { THREE, disposeTree } from './three/common.js';
+import { createDayNight } from './three/daynight.js';
 import * as walker from './three/walker.js';
 import { buildEnvironment, buildFacade, arcadeOpenings } from './world3d.js';
 import { buildLevel, pointToFloor, rectToFloor, setFurnitureObstacles } from './levels3d.js';
@@ -83,11 +84,14 @@ export async function startTour(opts = {}) {
 
     // ---------- Мир ----------
     const root = new THREE.Scene();
-    root.background = new THREE.Color(0xcfe0ee);
-    root.fog = new THREE.Fog(0xdfe6e8, 220, 520);
+    root.background = new THREE.Color(0xdde8f1);
+    root.fog = new THREE.Fog(0xdae3eb, 260, 760);
     const env = buildEnvironment();
     root.add(env);
-    root.add(new THREE.HemisphereLight(0xfff4e2, 0xc4bcae, 1.15));
+    const hemi = new THREE.HemisphereLight(0xf3f7ff, 0xb8bfc6, 1.15);
+    root.add(hemi);
+    // день и ночь: общий с главной выбор; свечение подключится, когда появится вид прогулки
+    let dayNight = createDayNight({ scene: root, hemi });
     const pool = [];
     for (let i = 0; i < POOL; i++) {
       const l = new THREE.PointLight(0xfff0d8, 0, 0, 2);
@@ -105,12 +109,11 @@ export async function startTour(opts = {}) {
     function applyLevel(n) {
       if (lvl) { root.remove(lvl.group); lvl.dispose(); }
       if (shell) { root.remove(shell); disposeTree(shell); }
-      shell = buildFacade(building, { skipFloor: n >= 1 && n <= 16 ? n : 0, roof: n !== 17, merli: n !== 17 });
+      shell = buildFacade(building, { skipFloor: n >= 1 && n <= 16 ? n : 0, roof: n !== 17 });
       shell.visible = n !== 0;
       root.add(shell);
       lvl = buildLevel(n, {
         building, ceiling, furnished, arcade, parking, floorData: floorData(n),
-        chimneys: shell.userData.chimneys,
         getRun: walker.getRun,
         say,
       });
@@ -227,6 +230,11 @@ export async function startTour(opts = {}) {
       };
     }
     hotkeys.KeyP = () => { if (inCab()) ride(0); };
+    // N — день или ночь
+    hotkeys.KeyN = () => {
+      if (!dayNight.animating) dayNight.toggle();
+      say(t(dayNight.mode === 'night' ? 'nightOn' : 'dayOn'), 1400);
+    };
     hotkeys.KeyR = () => { if (inCab()) ride(LEVEL_MAX); };
 
     // F — случайно переставить мебель в квартире, где стоит игрок
@@ -277,6 +285,7 @@ export async function startTour(opts = {}) {
     // ---------- Каждый кадр ----------
     function onFrame(dt, run) {
       lvl.update(dt);
+      dayNight.update(dt);
 
       // этаж меняется, когда по лестнице поднялись или спустились на полэтажа
       if (!riding && inShaft(run.pos) && Math.abs(run.base - levelCm(current)) >= FH / 2) {
@@ -339,6 +348,8 @@ export async function startTour(opts = {}) {
       onError: (key) => { touring = false; report(t(key)); },
       build: async () => root,
     });
+    // теперь у прогулки есть вид со свечением: день и ночь управляют и силой bloom
+    dayNight = createDayNight({ scene: root, hemi, view: walker.getView() });
     const panel = walker.panelElement();
     if (panel) {
       panel.onclick = (e) => {

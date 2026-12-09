@@ -63,9 +63,11 @@ app.get('/api/catalog', (req, res) => {
 });
 
 // Сводка: этажи и квартиры без полных планировок
+// Балконы-консоли считаются один раз: они зависят только от планировок
+const balconies = Building.balconies(building);
 app.get('/api/building', (req, res) => {
   const summary = building.summary();
-  res.json({ ...summary, flats: summary.flats.map(withSale) });
+  res.json({ ...summary, flats: summary.flats.map(withSale), balconies });
 });
 
 // Список квартир из apartments.json: номер, площадь, этаж, цена в сумах, статус

@@ -22,6 +22,9 @@ let run = null; // всё, что живёт только пока открыт�
 let toastTimer = 0;
 
 // ---------- Рост пользователя ----------
+// Вид прогулки (рендерер со свечением): нужен туру для дня и ночи
+export const getView = () => walkView;
+
 export function readSavedHeight() {
   try {
     const v = Number(localStorage.getItem(HEIGHT_KEY));
