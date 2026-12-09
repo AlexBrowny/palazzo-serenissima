@@ -79,6 +79,7 @@
         link.classList.toggle('sold', f.sale.status === 'sold');
         if (f.sale.status === 'sold') link.querySelector('i').textContent += ` · ${t('statusSold')}`;
       }
+      link.style.setProperty('--i', canvases.length);
       plan.appendChild(link);
       canvases.push({ canvas: link.querySelector('canvas'), entry, link });
     }
@@ -127,7 +128,9 @@
       $('startTour').disabled = true;
       return;
     }
+    $('floorPlan').classList.add('reveal'); // квартиры появляются по очереди только при первом показе
     render();
+    setTimeout(() => $('floorPlan').classList.remove('reveal'), 2000);
     new ResizeObserver(draw).observe($('floorPlan'));
   }
 

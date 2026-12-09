@@ -1,12 +1,12 @@
 {
   "seed": "serenissima",
   "name": {
-    "ru": "Palazzo Serenissima",
-    "uz": "Palazzo Serenissima"
+    "ru": "Aurora Residence",
+    "uz": "Aurora Residence"
   },
   "tagline": {
-    "ru": "Резиденции в венецианском стиле: 16 этажей, подземный паркинг",
-    "uz": "Venetsiya uslubidagi rezidensiyalar: 16 qavat, yer osti avtoturargohi"
+    "ru": "Башня из стекла и света: 16 этажей, панорамные окна, подземный паркинг",
+    "uz": "Shisha va yorug'likdan minora: 16 qavat, panorama derazalar, yer osti avtoturargohi"
   },
   "floors": 16,
   "lobbyFloors": 1,

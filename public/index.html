@@ -3,7 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Palazzo Serenissima</title>
+  <title>Aurora Residence</title>
+  <meta name="theme-color" content="#06080c">
+  <script src="js/theme.js"></script>
+  <link rel="preload" href="fonts/manrope/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,8 +17,10 @@
   <main class="layout homeLayout">
     <aside class="panel">
       <section class="card hero">
-        <h1 class="aptTitle" id="heroName">Palazzo Serenissima</h1>
+        <p class="eyebrow" data-i18n="heroEyebrow">Ташкент · сдача 2027</p>
+        <h1 class="aptTitle" id="heroName">Aurora Residence</h1>
         <p class="aptSub" id="heroTag"></p>
+        <div class="heroStats" id="heroStats"></div>
         <dl class="facts" id="heroFacts"></dl>
         <button type="button" class="btn primary wideBtn" id="startTour" data-i18n="walkTour">Пройтись по дому</button>
         <a class="btn wideBtn" href="/parking.html" data-i18n="toParking">Подземная парковка</a>

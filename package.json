@@ -2,7 +2,7 @@
   "name": "furniture-studio",
   "version": "0.2.0",
   "private": true,
-  "description": "Palazzo Serenissima: витрина новостройки с 3D-прогулкой по квартирам",
+  "description": "Aurora Residence: витрина новостройки с 3D-прогулкой по квартирам",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

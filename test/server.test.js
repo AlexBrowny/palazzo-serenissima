@@ -19,7 +19,7 @@ const get = async (url) => {
 test('/api/building: этажи и квартиры', async () => {
   const { status, body } = await get('/api/building');
   assert.equal(status, 200);
-  assert.equal(body.name.ru, 'Palazzo Serenissima');
+  assert.equal(body.name.ru, 'Aurora Residence');
   assert.equal(body.floors.length, 16);
   assert.ok(body.flats.length > 100);
   assert.ok(body.flats.every((f) => f.rooms >= 1 && f.rooms <= 3 && f.facade.length > 0));
