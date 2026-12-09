@@ -6,7 +6,7 @@ import * as V from './three/hitech.js';
 import { fm } from './three/materials.js';
 import { buildApartment, disposeApartment } from './apartment3d.js';
 import { buildParking as buildParkingScene } from './parking3d.js';
-import { buildCore, levelCm, toggleStairDoor, updateStairDoor, CORE } from './core3d.js';
+import { buildCore, levelCm, toggleStairDoor, updateStairDoor, setLiftDoor, updateLifts, CORE } from './core3d.js';
 
 const rect = (x, y, w, l) => ({ x, y, w, l });
 
@@ -31,6 +31,29 @@ const platePlane = (w, l, mat, x, y, z, rx = -Math.PI / 2, uv = true) => {
   return m;
 };
 
+// Пол во весь план уровня с проёмом над маршами лестницы (они уходят вниз на соседний уровень)
+function floorWithStairHole(W, D, material, y) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.lineTo(W * M, 0); s.lineTo(W * M, -D * M); s.lineTo(0, -D * M); s.closePath();
+  const hole = new THREE.Path();
+  hole.moveTo(2312 * M, -1220 * M); hole.lineTo(2548 * M, -1220 * M); hole.lineTo(2548 * M, -1625 * M); hole.lineTo(2312 * M, -1625 * M); hole.closePath();
+  s.holes.push(hole);
+  const geo = new THREE.ShapeGeometry(s);
+  geo.rotateX(-Math.PI / 2); // UV у ShapeGeometry — те же метры, что и у контура
+  const floor = new THREE.Mesh(geo, material);
+  floor.position.y = y;
+  floor.receiveShadow = true;
+  return floor;
+}
+
+// Лампа общей зоны: в туре разгорается по датчику движения, когда рядом проходит человек
+function sensorLight(x, y, z, intensity, color = 0xf2f6ff) {
+  const light = new THREE.PointLight(color, intensity, 0, 2);
+  light.position.set(x, y, z);
+  light.userData.sensor = true;
+  return light;
+}
+
 // Плита стены с проёмами; axis 'x' — вдоль оси x плана, 'y' — вдоль y; размеры в см
 function wallSlab(group, axis, from, len, side0, depth, H, material, ops, y0 = 0) {
   const geo = V.slabGeometry(len * M, H, ops, depth * M);
@@ -45,7 +68,7 @@ function wallSlab(group, axis, from, len, side0, depth, H, material, ops, y0 = 0
 function addOpeningFrames(group, axis, from, ops, pos, t) {
   for (const op of ops) {
     if (!op.frame) continue;
-    const mesh = new THREE.Mesh(V.frameGeometry(op.frame, (t + 6) * M), V.material('stone'));
+    const mesh = new THREE.Mesh(V.frameGeometry(op.frame, (t + 6) * M), V.material('aluminium'));
     V.placeOnWall(mesh, axis, from, pos - t / 2 - 3, t + 6);
     group.add(mesh);
     if (op.glass) {
@@ -59,25 +82,24 @@ function addOpeningFrames(group, axis, from, ops, pos, t) {
   }
 }
 
-// Номерная табличка у двери: латунь с цифрами
+// Номерная табличка у двери: чёрное стекло, белые цифры, голубая черта; слегка светится
 function plate(text) {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = '#b9923f';
+  g.fillStyle = '#07090c';
   g.fillRect(0, 0, 128, 64);
-  g.strokeStyle = '#6f531c';
-  g.lineWidth = 4;
-  g.strokeRect(3, 3, 122, 58);
-  g.fillStyle = '#2a1d0c';
-  g.font = 'bold 40px Georgia, serif';
+  g.fillStyle = '#ffffff';
+  g.font = '700 34px Unbounded, Manrope, "Segoe UI", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, 64, 34);
+  g.fillText(text, 64, 30);
+  g.fillStyle = '#22d3ee';
+  g.fillRect(34, 52, 60, 4);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.5 }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.11), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.3, 1.3, 1.3) }));
 }
 
 // Расставить готовую мебель по плану этажа
@@ -145,42 +167,35 @@ function residential(n, ctx, level) {
   const cy0 = P.flatDepth;
   const cy1 = P.flatDepth + P.corridor;
   const W = P.width;
-  group.add(platePlane(W * M, (cy1 - cy0) * M, fm('tile:checker'), (W / 2) * M, 0.003, ((cy0 + cy1) / 2) * M));
-  const ceil = platePlane(W * M, (cy1 - cy0) * M, V.material('plaster'), (W / 2) * M, H, ((cy0 + cy1) / 2) * M, Math.PI / 2, false);
+  // тёмный полированный камень, графитовый потолок
+  group.add(platePlane(W * M, (cy1 - cy0) * M, V.material('graphiteStone'), (W / 2) * M, 0.003, ((cy0 + cy1) / 2) * M));
+  const ceil = platePlane(W * M, (cy1 - cy0) * M, V.material('graphitePanel'), (W / 2) * M, H, ((cy0 + cy1) / 2) * M, Math.PI / 2, false);
   group.add(ceil);
-  // ковровая дорожка с латунными кантами
-  const runner = new THREE.Mesh(new THREE.PlaneGeometry((W - 100) * M, 0.95), fm('plain:#6a2230'));
-  runner.rotation.x = -Math.PI / 2;
-  runner.position.set((W / 2) * M, 0.012, ((cy0 + cy1) / 2) * M);
-  group.add(runner);
-  for (const dz of [-0.5, 0.5]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry((W - 100) * M, 0.004, 0.025), V.material('brass'));
-    edge.position.set((W / 2) * M, 0.014, ((cy0 + cy1) / 2) * M + dz);
-    group.add(edge);
+  // голубые светодиодные линии в полу вдоль стен
+  for (const y of [cy0 + 6, cy1 - 6]) {
+    const line = V.ledStrip((W - 60) * M, 'cyan', 0.006, 0.025);
+    line.position.set((W / 2) * M, 0.006, y * M);
+    group.add(line);
   }
-  // светильники и свет вдоль коридора
-  const lampGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20);
-  const lamps = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xfff3d6 }), 12);
+  // линейные светильники по оси коридора и свет по датчику движения
+  const lampGeo = new THREE.BoxGeometry(1.6, 0.03, 0.1);
+  const lamps = new THREE.InstancedMesh(lampGeo, V.material('led:white'), 12);
   const d = new THREE.Object3D();
   for (let i = 0; i < 9; i++) {
-    d.position.set((3 + i * 5.5) * 1, H - 0.03, ((cy0 + cy1) / 2) * M);
+    d.position.set((3 + i * 5.5) * 1, H - 0.02, ((cy0 + cy1) / 2) * M);
     d.updateMatrix();
     lamps.setMatrixAt(i, d.matrix);
   }
   lamps.count = 9;
   group.add(lamps);
-  for (const x of [6, 17, 28, 39, 47]) {
-    const light = new THREE.PointLight(0xfff0d8, 9, 0, 2);
-    light.position.set(x, H - 0.4, ((cy0 + cy1) / 2) * M);
-    group.add(light);
-  }
+  for (const x of [6, 17, 28, 39, 47]) group.add(sensorLight(x, H - 0.4, ((cy0 + cy1) / 2) * M, 11));
 
   // торцы коридора с окном и закрытая «глухая» часть фасада у ядра
   const capOps = [V.openingGeometry({ kind: 'window', w: 120 }, 100)];
   for (const [axis, face] of [['y', 'W'], ['y', 'E']]) {
     const inner = face === 'W' ? 2 : P.width - 25;
     const innerDepth = 23;
-    wallSlab(group, axis, cy0, cy1 - cy0, inner, innerDepth, H, fm('paper:champagne'), capOps);
+    wallSlab(group, axis, cy0, cy1 - cy0, inner, innerDepth, H, V.material('slats'), capOps);
     wallSlab(group, axis, cy0, cy1 - cy0, face === 'W' ? 0 : P.width - 2, 2, H, V.material('wall:rosa'), capOps);
     addOpeningFrames(group, axis, cy0, capOps, face === 'W' ? 12.5 : P.width - 12.5, 25);
     obstacles.push(rect(face === 'W' ? 0 : P.width - 25, cy0, 25, cy1 - cy0));
@@ -216,14 +231,20 @@ function lobby(n, ctx, level) {
   const W = P.width;
   const D = P.depth;
 
-  group.add(platePlane(W * M, D * M, fm('tile:checker'), (W / 2) * M, 0.03, (D / 2) * M));
-  group.add(platePlane(W * M, D * M, V.material('plaster'), (W / 2) * M, H, (D / 2) * M, Math.PI / 2, false));
+  group.add(floorWithStairHole(W, D, V.material('graphiteStone'), 0.03));
+  group.add(platePlane(W * M, D * M, V.material('whiteComposite'), (W / 2) * M, H, (D / 2) * M, Math.PI / 2, false)); // светлый потолок даёт отражённый свет
+  // светящиеся линии в потолке вдоль зала
+  for (const y of [520, 1000, 1480]) {
+    const line = V.ledStrip((W - 200) * M, 'white', 0.012, 0.06);
+    line.position.set((W / 2) * M, H - 0.008, y * M);
+    group.add(line);
+  }
 
-  // периметр: стены с арочными окнами аркады
+  // периметр: стены со стеклянной витриной (панорамные окна от пола до потолка)
   const arcade = ctx.arcade || [];
   const T = 30;
-  const wallPaper = fm('paper:champagne');
-  const rustic = V.material('rustic');
+  const wallPaper = V.material('slats');
+  const rustic = V.material('wall:rosa');
   const bySide = { N: [], S: [], W: [], E: [] };
   for (const a of arcade) bySide[a.wall].push(a);
   const coreCovers = (a) => a.wall === 'S' && Math.abs(a.c - 2300) < a.w / 2 + 300;
@@ -234,7 +255,7 @@ function lobby(n, ctx, level) {
     { side: 'E', axis: 'y', len: D, pos: W - T, inner: W - T, off: W - 2 },
   ];
   for (const s of sides) {
-    const ops = bySide[s.side].filter((a) => !coreCovers(a)).map((a) => V.openingGeometry({ kind: 'arch', w: a.w }, a.c));
+    const ops = bySide[s.side].filter((a) => !coreCovers(a)).map((a) => V.openingGeometry({ kind: 'window', w: a.w }, a.c));
     const innerSide0 = s.side === 'N' || s.side === 'W' ? 2 : s.pos;
     wallSlab(group, s.axis, 0, s.len, innerSide0, T - 2, H, wallPaper, ops);
     wallSlab(group, s.axis, 0, s.len, s.off, 2, H, rustic, ops);
@@ -250,32 +271,30 @@ function lobby(n, ctx, level) {
     obstacles.push(rect(x, CORE.y0, 20, D - CORE.y0));
   }
 
-  // колонны
-  const colMat = V.material('marble');
+  // колонны: тонкие чёрные цилиндры со светящимся кольцом под потолком
+  const colMat = V.material('blackMetal');
   for (const x of [1100, 1800, 3200, 3900]) {
     for (const y of [550, 1450]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, H, 20), colMat);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, H, 28), colMat);
       col.position.set(x * M, H / 2, y * M);
       group.add(col);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.9), V.material('stone'));
-      cap.position.set(x * M, H - 0.09, y * M);
-      group.add(cap);
-      const baseP = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.9), V.material('stone'));
-      baseP.position.set(x * M, 0.09, y * M);
-      group.add(baseP);
-      obstacles.push(rect(x - 45, y - 45, 90, 90));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 32), V.material('led:cyan'));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x * M, H - 0.25, y * M);
+      group.add(ring);
+      obstacles.push(rect(x - 30, y - 30, 60, 60));
     }
   }
 
-  // стойка консьержа
+  // стойка консьержа: белый монолит на голубой подсветке
   const desk = new THREE.Group();
-  const dBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.05, 0.9), fm('wood:walnut'));
-  dBody.position.y = 0.525;
-  const dTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.06, 1.1), fm('stone:#efeae0'));
-  dTop.position.y = 1.08;
-  const dTrim = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.05, 0.95), V.material('brass'));
-  dTrim.position.y = 0.95;
-  desk.add(dBody, dTop, dTrim);
+  const dBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.0, 0.9), V.material('whiteComposite'));
+  dBody.position.y = 0.56;
+  const dTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 1.1), fm('tile:quartz'));
+  dTop.position.y = 1.085;
+  const dGlow = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.02, 0.8), V.material('led:cyan'));
+  dGlow.position.y = 0.04;
+  desk.add(dBody, dTop, dGlow);
   desk.position.set(3500 * M, 0, 330 * M);
   group.add(desk);
   obstacles.push(rect(3500 - 220, 330 - 55, 440, 110));
@@ -283,17 +302,21 @@ function lobby(n, ctx, level) {
   sign.width = 512;
   sign.height = 128;
   const sg = sign.getContext('2d');
-  sg.fillStyle = '#2a1d0c';
+  // светящаяся надпись с названием дома из building.json
+  sg.fillStyle = '#05070a';
   sg.fillRect(0, 0, 512, 128);
-  sg.fillStyle = '#d9b36a';
-  sg.font = 'bold 54px Georgia, serif';
+  sg.fillStyle = '#ffffff';
+  sg.font = '700 40px Unbounded, Manrope, "Segoe UI", sans-serif';
   sg.textAlign = 'center';
-  sg.fillText('Palazzo Serenissima', 256, 62);
-  sg.font = '28px Georgia, serif';
-  sg.fillText('Reception · Portineria', 256, 104);
+  sg.fillText(String((building.name && building.name.ru) || 'Aurora Residence').toUpperCase(), 256, 66);
+  sg.fillStyle = '#22d3ee';
+  sg.fillRect(176, 88, 160, 4);
+  sg.fillStyle = '#9fb3c4';
+  sg.font = '600 20px Manrope, "Segoe UI", sans-serif';
+  sg.fillText('RECEPTION · РЕСЕПШН', 256, 116);
   const signTex = new THREE.CanvasTexture(sign);
   signTex.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.5 }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false, color: new THREE.Color(1.5, 1.5, 1.5) }));
   board.position.set(3500 * M, 1.9, (T + 3) * M);
   group.add(board);
 
@@ -307,7 +330,7 @@ function lobby(n, ctx, level) {
     const arm1 = { type: 'armchair', w: 80, l: 80, h: 85, x: s.x - 230, y: s.y + (s.rot ? -140 : 120), rot: s.rot ? 90 : 90 };
     const arm2 = { type: 'armchair', w: 80, l: 80, h: 85, x: s.x + 150, y: s.y + (s.rot ? -140 : 120), rot: 270 };
     placeItems(group, obstacles, [sofa, table, arm1, arm2], (it) => `lobby-${i}-${it.type}-${it.x}`);
-    const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), fm('rug:#2f4a63'));
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.2), fm('rug:#3c4148'));
     rug.rotation.x = -Math.PI / 2;
     rug.position.set(s.x * M, 0.012, (s.y + (s.rot ? -60 : 70)) * M);
     group.add(rug);
@@ -327,9 +350,7 @@ function lobby(n, ctx, level) {
     ch.position.x = x * M;
     ch.position.z = y * M;
     group.add(ch);
-    const light = new THREE.PointLight(0xfff0d8, 10, 0, 2);
-    light.position.set(x * M, H - 0.8, y * M);
-    group.add(light);
+    group.add(sensorLight(x * M, H - 0.8, y * M, 22));
   }
 }
 
@@ -347,19 +368,7 @@ function roof(n, ctx, level) {
 
   // терраса: керамогранит с проёмом над лестницей и деревянный настил лаунжа;
   // стеклянный парапет — в оболочке фасада, здесь только столкновения
-  {
-    const s = new THREE.Shape();
-    s.moveTo(0, 0); s.lineTo(W * M, 0); s.lineTo(W * M, -D * M); s.lineTo(0, -D * M); s.closePath();
-    const hole = new THREE.Path(); // марши лестницы приходят снизу — пол над ними вырезан
-    hole.moveTo(2312 * M, -1220 * M); hole.lineTo(2548 * M, -1220 * M); hole.lineTo(2548 * M, -1625 * M); hole.lineTo(2312 * M, -1625 * M); hole.closePath();
-    s.holes.push(hole);
-    const geo = new THREE.ShapeGeometry(s);
-    geo.rotateX(-Math.PI / 2); // UV у ShapeGeometry — те же метры, что и у контура
-    const floor = new THREE.Mesh(geo, V.material('porcelain'));
-    floor.position.y = 0.003;
-    floor.receiveShadow = true;
-    group.add(floor);
-  }
+  group.add(floorWithStairHole(W, D, V.material('porcelain'), 0.003));
   group.add(platePlane(14, 12, V.material('oak'), 37, 0.008, 10));
   const deckLed = V.ledStrip(14, 'warm', 0.015, 0.03);
   deckLed.position.set(37, 0.02, 4);
@@ -477,7 +486,7 @@ export function buildLevel(n, ctx) {
   group.position.y = levelCm(n) * M;
   const level = { n, group, obstacles: [], flats: [], interactables: null, update: null };
 
-  const core = buildCore(n, { ceiling: ctx.ceiling, capShaft: n === 17 });
+  const core = buildCore(n, { ceiling: ctx.ceiling, capShaft: n === 17, liftOpen: ctx.liftOpen !== false });
   group.add(core.group);
   level.obstacles.push(...core.obstacles);
   level.core = core;
@@ -565,6 +574,7 @@ export function buildLevel(n, ctx) {
   level.update = (dt) => {
     for (const info of level.flats) info.apt.userData.update(dt);
     updateStairDoor(core, dt);
+    updateLifts(core, dt);
     if (level.roofDoor) {
       const rd = level.roofDoor;
       if (rd.angle !== rd.target) {
@@ -573,6 +583,9 @@ export function buildLevel(n, ctx) {
       }
     }
   };
+
+  // двери рабочего лифта (поездку ведёт тур)
+  level.setLiftDoor = (open) => setLiftDoor(core, 0, open, level.obstacles);
 
   level.dispose = () => {
     for (const info of level.flats) disposeApartment(info.apt);

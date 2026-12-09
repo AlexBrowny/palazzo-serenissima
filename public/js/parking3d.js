@@ -1,5 +1,6 @@
-// 3D подземной парковки: бетон с разметкой и номерами мест, колонны, светильники, машины,
-// лифтовой холл в венецианском стиле (терраццо, мрамор, стрельчатая арка).
+// 3D подземной парковки: графитовый наливной пол с белой разметкой и голубыми стрелками, бетонные
+// стены с голубой светодиодной линией, колонны со светоотражающими полосами, зарядки для электромобилей,
+// линейные светильники, машины, лифтовой холл из графита и стекла.
 // Координаты как на плане: 1 см = 0.01 единицы сцены, x → X, y → Z.
 import { THREE, M } from './three/common.js';
 import * as V from './three/hitech.js';
@@ -11,12 +12,12 @@ function concreteTexture(w, h, seed, draw) {
   c.height = h;
   const g = c.getContext('2d');
   const rnd = window.RNG.create(seed);
-  g.fillStyle = '#85827c';
+  g.fillStyle = '#2b3037'; // графитовый наливной пол
   g.fillRect(0, 0, w, h);
   for (let i = 0; i < w * h / 380; i++) {
-    const v = 110 + rnd.int(0, 50);
-    g.fillStyle = `rgba(${v}, ${v - 2}, ${v - 8}, 0.25)`;
-    g.fillRect(rnd.next() * w, rnd.next() * h, 2 + rnd.int(0, 6), 2 + rnd.int(0, 4));
+    const v = 40 + rnd.int(0, 22);
+    g.fillStyle = `rgba(${v}, ${v + 4}, ${v + 9}, 0.3)`;
+    g.fillRect(rnd.next() * w, rnd.next() * h, 1 + rnd.int(0, 3), 1 + rnd.int(0, 3));
   }
   if (draw) draw(g, w, h, rnd);
   const tex = new THREE.CanvasTexture(c);
@@ -35,21 +36,21 @@ function floorTexture(P) {
     const X = (x) => x * sx;
     const Y = (y) => y * sy;
     // проезд чуть темнее
-    g.fillStyle = 'rgba(40, 40, 44, 0.18)';
+    g.fillStyle = 'rgba(0, 0, 0, 0.18)';
     g.fillRect(0, Y(P.rowDepth), 4096, P.aisle * sy);
     // разметка мест
-    g.strokeStyle = '#f2efe6';
+    g.strokeStyle = '#eef2f5';
     g.lineWidth = 3;
-    g.font = 'bold 21px Georgia, serif';
+    g.font = '800 21px Manrope, "Segoe UI", sans-serif';
     g.textAlign = 'center';
-    g.fillStyle = '#f2efe6';
+    g.fillStyle = '#eef2f5';
     for (const s of P.spots) {
       g.strokeRect(X(s.x), Y(s.y), s.w * sx, s.l * sy);
       const ty = s.row === 'A' ? Y(s.y + s.l) - 12 : Y(s.y) + 28;
       g.fillText(s.id, X(s.x + s.w / 2), ty);
     }
-    // стрелки вдоль проезда
-    g.fillStyle = '#d7d2c3';
+    // голубые стрелки вдоль проезда
+    g.fillStyle = '#22d3ee';
     for (let x = 500; x < W - 800; x += 1100) {
       const y = P.rowDepth + P.aisle / 2;
       g.beginPath();
@@ -64,7 +65,7 @@ function floorTexture(P) {
     }
     // зебра у входа в лифтовой холл
     for (let i = 0; i < 9; i++) {
-      g.fillStyle = '#f2efe6';
+      g.fillStyle = '#eef2f5';
       g.fillRect(X(P.lobby.x + 60 + i * 55), Y(P.lobby.y - 140), 30 * sx, 120 * sy);
     }
   });
@@ -74,9 +75,9 @@ function stripeTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = '#e5b92b';
+  g.fillStyle = '#e9edf0'; // светоотражающая полоса: белое с графитом
   g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#1d1d1d';
+  g.fillStyle = '#1b2026';
   for (let i = -2; i < 4; i++) {
     g.beginPath();
     g.moveTo(i * 32, 0); g.lineTo(i * 32 + 16, 0); g.lineTo(i * 32 + 48, 64); g.lineTo(i * 32 + 32, 64);
@@ -93,17 +94,17 @@ function signTexture(text, sub) {
   c.width = 512;
   c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#16345d';
+  g.fillStyle = '#10151b';
   g.fillRect(0, 0, 512, 128);
-  g.strokeStyle = '#f4efe3';
-  g.lineWidth = 5;
-  g.strokeRect(6, 6, 500, 116);
-  g.fillStyle = '#f4efe3';
+  g.fillStyle = '#22d3ee';
+  g.fillRect(0, 118, 512, 10);
+  g.fillStyle = '#ffffff';
   g.textAlign = 'center';
-  g.font = 'bold 56px Georgia, serif';
-  g.fillText(text, 256, 70);
-  g.font = '28px Georgia, serif';
-  g.fillText(sub, 256, 106);
+  g.font = '800 50px Manrope, "Segoe UI", sans-serif';
+  g.fillText(text, 256, 64);
+  g.fillStyle = '#9fb3c4';
+  g.font = '600 26px Manrope, "Segoe UI", sans-serif';
+  g.fillText(sub, 256, 100);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -238,7 +239,7 @@ export function buildParking(P, opts = {}) {
   floor.receiveShadow = true;
   group.add(floor);
 
-  const concrete = new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 0.95 });
+  const concrete = V.material('concrete');
   // периметр: четыре стены внутрь. В туре (noBackWall) южная стена разрезана у лифтового холла,
   // иначе она закрывает двери лифтов в ядре дома
   const lbx0 = P.lobby.x * M;
@@ -257,10 +258,7 @@ export function buildParking(P, opts = {}) {
     wall.position.set(s.x, H / 2, s.z);
     wall.rotation.y = s.ry;
     group.add(wall);
-    const stripe = new THREE.Mesh(
-      new THREE.PlaneGeometry(s.w, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x8a2f2a, roughness: 0.9 })
-    );
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(s.w, 0.035), V.material('led:cyan')); // голубая светодиодная линия
     stripe.position.set(s.x, 1.0, s.z);
     stripe.rotation.y = s.ry;
     stripe.translateZ(0.01);
@@ -268,7 +266,7 @@ export function buildParking(P, opts = {}) {
   }
 
   if (interior) {
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ color: 0x6f6d68, roughness: 1 }));
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ color: 0x1d2228, roughness: 1 }));
     ceil.rotation.x = Math.PI / 2;
     ceil.position.set(W / 2, H, L / 2);
     group.add(ceil);
@@ -276,7 +274,7 @@ export function buildParking(P, opts = {}) {
 
   // колонны: нижний метр в жёлто-чёрную полоску
   const stripes = new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.8 });
-  const colMat = new THREE.MeshStandardMaterial({ color: 0xa6a299, roughness: 0.9 });
+  const colMat = V.material('concrete');
   for (const c of P.columns) {
     const cx = (c.x + c.w / 2) * M;
     const cz = (c.y + c.l / 2) * M;
@@ -293,11 +291,11 @@ export function buildParking(P, opts = {}) {
   const lw = lb.w * M;
   const ly = lb.y * M;
   const ll = lb.l * M;
-  const lobbyFloor = new THREE.Mesh(V.scaleUV(new THREE.PlaneGeometry(lw, ll), lw, ll), V.material('terrazzo'));
+  const lobbyFloor = new THREE.Mesh(V.scaleUV(new THREE.PlaneGeometry(lw, ll), lw, ll), V.material('graphiteStone'));
   lobbyFloor.rotation.x = -Math.PI / 2;
   lobbyFloor.position.set(lx + lw / 2, 0.012, ly + ll / 2);
   group.add(lobbyFloor);
-  const marble = V.material('marble');
+  const marble = V.material('slats');
   const wallT = lb.wall * M;
   const sideWall = (x0, z0, w, d) => {
     const m = new THREE.Mesh(V.scaleUV(new THREE.BoxGeometry(w, H, d), Math.max(w, d), H), marble);
@@ -314,14 +312,14 @@ export function buildParking(P, opts = {}) {
     const m = new THREE.Mesh(geo, marble);
     m.position.set(lx, 0, ly);
     group.add(m);
-    const fr = new THREE.Mesh(V.frameGeometry(ops[0].frame, wallT + 0.06), V.material('stone'));
+    const fr = new THREE.Mesh(V.frameGeometry(ops[0].frame, wallT + 0.06), V.material('blackMetal'));
     fr.position.set(lx, 0, ly - 0.03);
     group.add(fr);
   }
   if (!opts.noBackWall) {
   // две двери лифтов на задней стене
-    const brass = V.material('brass');
-    const steel = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.25, metalness: 0.85 });
+    const brass = V.material('blackMetal');
+    const steel = V.material('brushedSteel');
     for (const dx of [-0.9, 0.9]) {
       const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.05), steel);
       door.position.set(lx + lw / 2 + dx, 1.05, ly + ll - wallT - 0.03);
@@ -330,7 +328,7 @@ export function buildParking(P, opts = {}) {
       frame.position.set(lx + lw / 2 + dx, 1.1, ly + ll - wallT - 0.01);
       group.add(frame);
     }
-    const lsign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTexture('ASCENSORI', '▲ ▼') }));
+    const lsign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTexture('ЛИФТЫ · LIFT', '▲ ▼') }));
     lsign.position.set(lx + lw / 2, 2.35, ly + ll - wallT - 0.045);
     lsign.rotation.y = Math.PI;
     group.add(lsign);
@@ -345,8 +343,9 @@ export function buildParking(P, opts = {}) {
     ch.position.z = ly + ll / 2;
     ch.scale.setScalar(0.7);
     group.add(ch);
-    const lobbyLight = new THREE.PointLight(0xfff0d8, 9, 0, 2);
+    const lobbyLight = new THREE.PointLight(0xf2f6ff, 8, 0, 2);
     lobbyLight.position.set(lx + lw / 2, H - 0.7, ly + ll / 2);
+    lobbyLight.userData.sensor = true; // свет по датчику движения (тур)
     group.add(lobbyLight);
   }
 
@@ -359,7 +358,7 @@ export function buildParking(P, opts = {}) {
   arm.position.set((barrier.x + barrier.w / 2) * M, 1.0, (barrier.y + barrier.l / 2) * M);
   group.add(arm);
   for (const z of [barrier.y, barrier.y + barrier.l]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), new THREE.MeshStandardMaterial({ color: 0xd9d4c6 }));
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), V.material('whiteComposite'));
     post.position.set((barrier.x + barrier.w / 2) * M, 0.6, z * M + (z === barrier.y ? 0.15 : -0.15));
     group.add(post);
   }
@@ -372,14 +371,14 @@ export function buildParking(P, opts = {}) {
   daylight.position.set(W - 0.03, H * 0.5, (P.ramp.y + P.ramp.l / 2) * M);
   daylight.rotation.y = -Math.PI / 2;
   group.add(daylight);
-  const exit = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: signTexture('USCITA', 'выезд · chiqish') }));
+  const exit = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: signTexture('ВЫЕЗД', 'chiqish · exit') }));
   exit.position.set(W - 0.05, H - 0.5, (P.ramp.y + P.ramp.l / 2) * M);
   exit.rotation.y = -Math.PI / 2;
   group.add(exit);
 
   // светильники: линейные плафоны над проездом и рядами
-  const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff6dc });
-  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 0.06, 0.18), lampMat, 400);
+  const lampMat = V.material('led:white');
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 0.04, 0.08), lampMat, 400);
   const d = new THREE.Object3D();
   let li = 0;
   for (let x = 2; x < W - 2; x += 4.5) {
@@ -392,14 +391,33 @@ export function buildParking(P, opts = {}) {
   lamps.count = li;
   if (interior) group.add(lamps);
 
-  group.add(new THREE.HemisphereLight(0xeef2f5, 0x6d6a64, interior ? 1.5 : 1.8));
+  group.add(new THREE.HemisphereLight(0xeef2f5, 0x3a3f46, interior ? 1.2 : 1.8));
   if (interior) {
-    // несколько настоящих источников вдоль проезда
+    // несколько настоящих источников вдоль проезда; в туре они разгораются по датчику движения
     for (let x = 3; x < W; x += 8) {
-      const light = new THREE.PointLight(0xfff4de, 24, 0, 2);
+      const light = new THREE.PointLight(0xf2f6ff, 22, 0, 2);
       light.position.set(x, H - 0.5, (P.rowDepth + P.aisle / 2) * M);
+      light.userData.sensor = true;
       group.add(light);
     }
+  }
+
+  // зарядки для электромобилей у каждого четвёртого места (spot.ev): белый корпус с голубой полосой
+  const evSpots = P.spots.filter((s) => s.ev);
+  if (evSpots.length) {
+    const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.46, 0.14), V.material('whiteComposite'), evSpots.length);
+    const led = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.025, 0.02), V.material('led:cyan'), evSpots.length);
+    evSpots.forEach((s, i) => {
+      const back = s.row === 'A' ? s.y * M + 0.08 : (s.y + s.l) * M - 0.08; // у стены за местом
+      d.position.set((s.x + s.w / 2) * M, 1.25, back);
+      d.rotation.set(0, 0, 0);
+      d.updateMatrix();
+      body.setMatrixAt(i, d.matrix);
+      d.position.set((s.x + s.w / 2) * M, 1.38, back + (s.row === 'A' ? 0.08 : -0.08));
+      d.updateMatrix();
+      led.setMatrixAt(i, d.matrix);
+    });
+    group.add(body, led);
   }
 
   // машины

@@ -9,6 +9,9 @@ import { buildLevel, pointToFloor, rectToFloor, setFurnitureObstacles } from './
 import { levelCm, levelName, stairHeight, inShaft, liftAt, LIFTS, FH, LEVEL_MIN, LEVEL_MAX } from './core3d.js';
 
 const POOL = 14; // одновременно горящих ламп: число ламп постоянно, чтобы не перекомпилировать шейдеры
+const SENSOR_IDLE = 0.35; // яркость лампы с датчиком, когда рядом никого нет
+const SENSOR_RANGE = 6; // м: ближе этого лампа разгорается полностью
+const DOOR_MS = 650; // закрытие и открытие дверей лифта
 const FURN_KEY = 'apt-furnished';
 let touring = false;
 
@@ -35,7 +38,9 @@ function harvestLights(group) {
     if (o.isPointLight) {
       const p = new THREE.Vector3();
       o.getWorldPosition(p);
-      spots.push({ p, color: o.color.getHex(), intensity: o.intensity, distance: o.distance });
+      // sensor — лампа общей зоны: днём и вдали горит вполсилы, рядом с человеком разгорается
+      const sensor = !!o.userData.sensor;
+      spots.push({ p, color: o.color.getHex(), intensity: o.intensity, distance: o.distance, sensor, k: sensor ? SENSOR_IDLE : 1 });
       kill.push(o);
     } else if (o.isHemisphereLight || o.isAmbientLight) kill.push(o);
   });
@@ -106,7 +111,8 @@ export async function startTour(opts = {}) {
     let poolTimer = 0;
     let where = null;
 
-    function applyLevel(n) {
+    // liftOpen: false — прибыли на лифте, двери кабины пока закрыты
+    function applyLevel(n, liftOpen = true) {
       if (lvl) { root.remove(lvl.group); lvl.dispose(); }
       if (shell) { root.remove(shell); disposeTree(shell); }
       shell = buildFacade(building, { skipFloor: n >= 1 && n <= 16 ? n : 0, roof: n !== 17 });
@@ -116,6 +122,7 @@ export async function startTour(opts = {}) {
         building, ceiling, furnished, arcade, parking, floorData: floorData(n),
         getRun: walker.getRun,
         say,
+        liftOpen,
       });
       root.add(lvl.group);
       spots = harvestLights(lvl.group);
@@ -183,23 +190,41 @@ export async function startTour(opts = {}) {
       walker.setPanel(null);
       say(t('ridingTo', { l: levelName(target) }), 1600);
       const from = current;
+      const dir = target > from ? 1 : -1;
       // тур могли закрыть во время любого ожидания: тогда дальше ничего не делаем
       const alive = () => walker.getRun() === run;
+      let arrived = false;
       try {
-        await walker.fade(true, 380);
+        // 1. двери закрываются, следующий этаж грузится заранее
+        lvl.setLiftDoor(false);
+        const loading = loadFloor(target);
+        await sleep(DOOR_MS);
         if (!alive()) return;
-        await loadFloor(target);
+        // 2. табло отсчитывает этажи (на длинной поездке быстрее, всего не больше ~1,6 с)
+        const steps = Math.abs(target - from);
+        const per = Math.max(60, Math.min(220, 1600 / steps));
+        for (let k = from + dir; dir > 0 ? k <= target : k >= target; k += dir) {
+          lvl.core.display.set(levelName(k), dir);
+          await sleep(per);
+          if (!alive()) return;
+        }
+        // 3. короткое затемнение: новый уровень, двери ещё закрыты
+        await walker.fade(true, 260);
         if (!alive()) return;
-        applyLevel(target);
+        await loading;
+        if (!alive()) return;
+        applyLevel(target, false);
         walker.replaceScene(root, lvl.obstacles);
         walker.teleport({ pos: { x: LIFTS[0].cx, y: 1235 }, base: levelCm(target), yaw: 0, pitch: -0.04 });
-        await sleep(Math.min(1400, 250 + Math.abs(target - from) * 60));
-        if (!alive()) return;
+        arrived = true;
       } catch (e) {
         say(t('rideError'));
       } finally {
         if (alive()) {
-          await walker.fade(false, 520);
+          await walker.fade(false, 380);
+          // 4. двери открываются
+          if (lvl) lvl.setLiftDoor(true);
+          if (arrived) await sleep(DOOR_MS * 0.6);
           run.frozen = false;
         }
         riding = false;
@@ -298,23 +323,30 @@ export async function startTour(opts = {}) {
       // кабина лифта: панель выбора этажа
       walker.setPanel(!riding && inCab() ? panelHtml() : null);
 
-      // лампы рядом с игроком
+      // лампы рядом с игроком; лампы общих зон разгораются по датчику движения
+      const cam = run.camera.position;
+      const ease = Math.min(1, dt * 3.5);
+      for (const sp of spots) {
+        if (!sp.sensor) continue;
+        const want = sp.p.distanceTo(cam) < SENSOR_RANGE ? 1 : SENSOR_IDLE;
+        sp.k += (want - sp.k) * ease;
+      }
       poolTimer -= dt;
       if (poolTimer <= 0) {
         poolTimer = 0.25;
-        const cam = run.camera.position;
         const scored = spots.map((s) => ({ s, d: s.p.distanceTo(cam) / Math.sqrt(s.intensity + 1) }));
         scored.sort((a, b) => a.d - b.d);
         pool.forEach((l, i) => {
           const sp = scored[i] && scored[i].s;
+          l.userData.spot = sp || null;
           if (!sp) { l.intensity = 0; return; }
           l.position.copy(sp.p);
           l.color.setHex(sp.color);
-          l.intensity = sp.intensity;
           l.distance = sp.distance;
         });
         updateWhere();
       }
+      for (const l of pool) l.intensity = l.userData.spot ? l.userData.spot.intensity * l.userData.spot.k : 0;
     }
 
     function cleanup() {

@@ -97,7 +97,7 @@ const MAKERS = {
   // графитовый камень общих зон: почти чёрный, с редкими светлыми прожилками
   graphite: () => canvasTexture(512, (g, S) => {
     const rnd = window.RNG.create('graphite');
-    g.fillStyle = '#1b2027';
+    g.fillStyle = '#252c35';
     g.fillRect(0, 0, S, S);
     grain(g, S, rnd, 6000, 'rgba(255,255,255,0.025)', 'rgba(0,0,0,0.08)');
     for (let i = 0; i < 7; i++) {
