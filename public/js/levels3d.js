@@ -196,11 +196,11 @@ function residential(n, ctx, level) {
     const inner = face === 'W' ? 2 : P.width - 25;
     const innerDepth = 23;
     wallSlab(group, axis, cy0, cy1 - cy0, inner, innerDepth, H, V.material('slats'), capOps);
-    wallSlab(group, axis, cy0, cy1 - cy0, face === 'W' ? 0 : P.width - 2, 2, H, V.material('wall:rosa'), capOps);
+    wallSlab(group, axis, cy0, cy1 - cy0, face === 'W' ? 0 : P.width - 2, 2, H, V.material('facadePanel'), capOps);
     addOpeningFrames(group, axis, cy0, capOps, face === 'W' ? 12.5 : P.width - 12.5, 25);
     obstacles.push(rect(face === 'W' ? 0 : P.width - 25, cy0, 25, cy1 - cy0));
   }
-  const coreSouth = platePlane((CORE.x1 - CORE.x0) * M, H, V.material('wall:rosa'), ((CORE.x0 + CORE.x1) / 2) * M, H / 2, P.depth * M - 0.02, 0, true);
+  const coreSouth = platePlane((CORE.x1 - CORE.x0) * M, H, V.material('facadePanel'), ((CORE.x0 + CORE.x1) / 2) * M, H / 2, P.depth * M - 0.02, 0, true);
   group.add(coreSouth);
 }
 
@@ -244,7 +244,7 @@ function lobby(n, ctx, level) {
   const arcade = ctx.arcade || [];
   const T = 30;
   const wallPaper = V.material('slats');
-  const rustic = V.material('wall:rosa');
+  const rustic = V.material('facadePanel');
   const bySide = { N: [], S: [], W: [], E: [] };
   for (const a of arcade) bySide[a.wall].push(a);
   const coreCovers = (a) => a.wall === 'S' && Math.abs(a.c - 2300) < a.w / 2 + 300;
@@ -265,7 +265,7 @@ function lobby(n, ctx, level) {
 
   // стены ядра, выходящие в зал
   for (const x of [CORE.x0, CORE.x1 - 20]) {
-    const wall = new THREE.Mesh(V.scaleUV(new THREE.BoxGeometry(0.2, H, (D - CORE.y0) * M), 9, 3), V.material('marble'));
+    const wall = new THREE.Mesh(V.scaleUV(new THREE.BoxGeometry(0.2, H, (D - CORE.y0) * M), 9, 3), V.material('graphiteStone'));
     wall.position.set((x + 10) * M, H / 2, ((CORE.y0 + D) / 2) * M);
     group.add(wall);
     obstacles.push(rect(x, CORE.y0, 20, D - CORE.y0));
@@ -346,7 +346,7 @@ function lobby(n, ctx, level) {
 
   // люстры и свет
   for (const [x, y] of [[800, 500], [2400, 500], [4200, 600], [1000, 1500], [4000, 1500], [2400, 1000]]) {
-    const ch = V.chandelier(H);
+    const ch = V.linearPendant(H);
     ch.position.x = x * M;
     ch.position.z = y * M;
     group.add(ch);

@@ -1,7 +1,7 @@
 // Хайтек в 3D: процедурные текстуры (светлый дуб, крупноформатный керамогранит, бетон, графит),
 // прямоугольные проёмы, панорамные окна от пола до потолка с тонким алюминиевым профилем,
 // светодиодные линии, линейные светильники, градиентное небо с днём и ночью.
-// API совпадает с прежним venetian.js: material(key), openingGeometry, slabGeometry, skyDome и т. д.
+// Основные функции: material(key), openingGeometry, slabGeometry, frameGeometry, placeOnWall, skyDome.
 // Всё рисуется кодом на Canvas — без внешних картинок. Текстуры и материалы общие и кэшируются.
 import * as THREE from 'three';
 import { M } from './common.js';
@@ -179,18 +179,6 @@ export function texture(name) {
   return cache.get('tex:' + name);
 }
 
-// Палитра краски стен. Ключи прежние (их используют планировки и apartment3d), цвета — современные:
-// rosa — графитовые панели фасада, crema — белая краска, остальные — приглушённые акцентные стены.
-export const WALL_COLORS = {
-  rosso: '#5c6b79', // сланцевый
-  ocra: '#cdbfa8', // песочный
-  verde: '#93a59b', // шалфей
-  celeste: '#a8bccc', // голубовато-серый
-  crema: '#f0f0ed', // белая краска
-  rosa: '#2a323c', // графитовые панели фасада
-  salvia: '#b8c1b5',
-};
-
 function shared(m) {
   m.userData.shared = true;
   return m;
@@ -198,14 +186,13 @@ function shared(m) {
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
 
-// Ключи материалов. Старые имена (terrazzo, herringbone, marble, brass…) переведены на хайтек:
-// terrazzo → керамогранит, herringbone → дуб, marble → графитовый камень, brass → шлифованная сталь,
-// rustic → графитовые панели, paving → бетонная плитка, stone → белый композит, plaster → белый потолок.
+// Ключи материалов: отделка, металлы, стекло и светодиоды
 const MATERIALS = {
   porcelain: () => std({ map: texture('porcelain'), roughness: 0.32, metalness: 0.0 }),
   oak: () => std({ map: texture('oak'), roughness: 0.55 }),
   graphiteStone: () => std({ map: texture('graphite'), roughness: 0.22, metalness: 0.1 }),
   graphitePanel: () => std({ color: 0x232a33, roughness: 0.38, metalness: 0.55 }),
+  facadePanel: () => std({ color: 0x2a323c, roughness: 0.38, metalness: 0.55 }), // наружная обшивка стен
   slats: () => std({ map: texture('slats'), roughness: 0.6 }),
   paver: () => std({ map: texture('paver'), roughness: 0.92 }),
   concrete: () => std({ map: texture('concrete'), roughness: 0.95 }),
@@ -214,8 +201,6 @@ const MATERIALS = {
   brushedSteel: () => std({ color: 0x9ea6ae, roughness: 0.3, metalness: 0.9 }),
   blackMetal: () => std({ color: 0x15181c, roughness: 0.45, metalness: 0.7 }),
   aluminium: () => std({ color: 0x3a434e, roughness: 0.35, metalness: 0.85 }),
-  oakDark: () => std({ color: 0x5b4634, roughness: 0.5 }),
-  water: () => std({ color: 0x1e2c36, roughness: 0.08, metalness: 0.6 }),
   glass: () => std({
     color: 0xa9d8e6, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide,
   }),
@@ -224,25 +209,11 @@ const MATERIALS = {
   'led:warm': () => std({ color: 0x1a1712, emissive: 0xffe6c4, emissiveIntensity: 2.6, roughness: 0.4 }),
   'led:white': () => std({ color: 0x15171a, emissive: 0xf2f7ff, emissiveIntensity: 2.4, roughness: 0.4 }),
 };
-const ALIASES = {
-  terrazzo: 'porcelain', herringbone: 'oak', marble: 'graphiteStone', rustic: 'graphitePanel', paving: 'paver',
-  stone: 'whiteComposite', plaster: 'ceilingWhite', brass: 'brushedSteel', wood: 'oak', doorLeaf: 'whiteComposite',
-};
 
 export function material(key) {
   if (cache.has('mat:' + key)) return cache.get('mat:' + key);
-  let m;
-  const name = ALIASES[key] || key;
-  if (name.startsWith('wall:')) {
-    const color = WALL_COLORS[name.slice(5)] || name.slice(5);
-    m = name === 'wall:rosa'
-      ? std({ color, roughness: 0.38, metalness: 0.55 }) // графитовая панель фасада
-      : std({ color, roughness: 0.92 }); // матовая краска
-  } else if (MATERIALS[name]) {
-    m = MATERIALS[name]();
-  } else {
-    throw new Error('нет материала ' + key);
-  }
+  if (!MATERIALS[key]) throw new Error('нет материала ' + key);
+  const m = MATERIALS[key]();
   cache.set('mat:' + key, shared(m));
   return m;
 }
@@ -390,8 +361,6 @@ export function linearPendant(ceilingM, length = 1.4) {
   g.position.y = ceilingM;
   return g;
 }
-// Старое имя: всем, кто звал люстру, теперь достаётся линейный светильник
-export const chandelier = (ceilingM) => linearPendant(ceilingM);
 
 // Светодиодная линия-полоса: тонкий бокс заданной длины вдоль x (геометрия на вызов, материал общий)
 export function ledStrip(length, kind = 'cyan', thickness = 0.02, depth = 0.02) {

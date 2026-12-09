@@ -212,7 +212,7 @@ export function buildCore(n, opts = {}) {
   // ---- лестничная клетка ----
   const sx0 = SHAFT.x0 * M;
   const sw = (SHAFT.x1 - SHAFT.x0) * M;
-  const shaftMat = V.material('wall:crema');
+  const shaftMat = V.material('concrete');
   const lowK = Math.max(LEVEL_MIN, n - 2);
   const highK = Math.min(LEVEL_MAX, n + 2);
   const yLow = (levelCm(lowK) - levelCm(n)) * M - 0.5;
@@ -258,7 +258,7 @@ export function buildCore(n, opts = {}) {
   // марши и площадки для уровней вокруг n
   const tread = 0.27;
   const steps = 10;
-  const stone = V.material('marble');
+  const stone = V.material('graphiteStone');
   for (let k = lowK; k <= highK; k++) {
     const y = (levelCm(k) - levelCm(n)) * M;
     // входная площадка
@@ -294,7 +294,7 @@ export function buildCore(n, opts = {}) {
   }
   // потолок клетки над верхним уровнем
   if (opts.capShaft) {
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.2, (SHAFT.y1 - WALL_Y) * M), V.material('plaster'));
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.2, (SHAFT.y1 - WALL_Y) * M), V.material('ceilingWhite'));
     cap.position.set(sx0 + sw / 2, H + 0.1 + (levelCm(highK) - levelCm(n)) * M, ((WALL_Y + SHAFT.y1) / 2) * M);
     group.add(cap);
   }

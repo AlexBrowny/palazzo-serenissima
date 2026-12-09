@@ -306,7 +306,7 @@ const BUILD = {
     a.cyl('chrome', 0.012, 0.012, 0.22, 0, H + 0.11, -D / 2 + 0.07);
     a.cyl('chrome', 0.01, 0.01, 0.12, 0, H + 0.21, -D / 2 + 0.13, Math.PI / 2, 0);
     // зеркало на стене над умывальником
-    a.box('brass', W * 0.86, 0.96, 0.02, 0, H + 0.74, -D / 2 + 0.012);
+    a.box('black', W * 0.86, 0.96, 0.02, 0, H + 0.74, -D / 2 + 0.012);
     a.box('mirror', W * 0.86 - 0.05, 0.91, 0.006, 0, H + 0.74, -D / 2 + 0.024);
     return a.build();
   },
@@ -314,7 +314,7 @@ const BUILD = {
   kitchenset(W, H, D, h) {
     const a = new Asm();
     const fronts = `gloss:${pick(KITCHEN, h)}`;
-    const handle = h % 2 ? 'brass' : 'chrome';
+    const handle = h % 2 ? 'black' : 'chrome';
     a.box('black', W - 0.04, 0.1, D - 0.07, 0, 0.05, -0.01);
     a.box('wood:white', W, H - 0.14, D - 0.02, 0, 0.1 + (H - 0.14) / 2, -0.01);
     const n = Math.max(1, Math.round(W / 0.6));

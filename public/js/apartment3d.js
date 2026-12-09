@@ -85,7 +85,7 @@ export function buildApartment(data, opts = {}) {
       const c = new THREE.Object3D();
       c.rotation.x = Math.PI / 2;
       c.position.set((r.x + r.w / 2) * M, H, (r.y + r.l / 2) * M);
-      batch(V.material('plaster'), new THREE.PlaneGeometry(r.w * M, r.l * M), c);
+      batch(V.material('ceilingWhite'), new THREE.PlaneGeometry(r.w * M, r.l * M), c);
     }
   }
 

@@ -333,12 +333,12 @@ export function buildParking(P, opts = {}) {
     lsign.rotation.y = Math.PI;
     group.add(lsign);
   }
-  const lobbyCeil = new THREE.Mesh(new THREE.PlaneGeometry(lw, ll), V.material('plaster'));
+  const lobbyCeil = new THREE.Mesh(new THREE.PlaneGeometry(lw, ll), V.material('ceilingWhite'));
   lobbyCeil.rotation.x = Math.PI / 2;
   lobbyCeil.position.set(lx + lw / 2, H - 0.01, ly + ll / 2);
   if (interior) group.add(lobbyCeil);
   if (interior) {
-    const ch = V.chandelier(H);
+    const ch = V.linearPendant(H);
     ch.position.x = lx + lw / 2;
     ch.position.z = ly + ll / 2;
     ch.scale.setScalar(0.7);
