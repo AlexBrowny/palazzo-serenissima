@@ -52,6 +52,19 @@ export const liftAt = (pos) => LIFTS.findIndex((l) => pos.x > l.x0 && pos.x < l.
 
 const rect = (x, y, w, l) => ({ x, y, w, l });
 
+// Препятствия лестницы на уровне n (координаты плана этажа, см):
+// перегородка между маршами — нельзя перешагнуть с марша на марш посреди пролёта;
+// на паркинге (0) нижнего марша нет — нельзя пройти под верхним маршем;
+// на крыше (17) верхнего марша нет — над нижним маршем пустота.
+// Заглушки кончаются за 50 см до дальней площадки: там уровень уже переключился на соседний.
+export function stairBlockers(n) {
+  const span = FLIGHT.farStart - FLIGHT.entryEnd - 50;
+  const out = [rect(FLIGHT.leftX[1], FLIGHT.entryEnd, FLIGHT.rightX[0] - FLIGHT.leftX[1], FLIGHT.farStart - FLIGHT.entryEnd)];
+  if (n === LEVEL_MIN) out.push(rect(FLIGHT.rightX[0], FLIGHT.entryEnd, FLIGHT.rightX[1] - FLIGHT.rightX[0], span));
+  if (n === LEVEL_MAX) out.push(rect(FLIGHT.leftX[0], FLIGHT.entryEnd, FLIGHT.leftX[1] - FLIGHT.leftX[0], span));
+  return out;
+}
+
 // Профиль марша: пилообразный клин; run — вдоль марша, дальше вращаем в плане
 function flightGeometry(steps, tread, rise, width) {
   const s = new THREE.Shape();
@@ -191,6 +204,7 @@ export function buildCore(n, opts = {}) {
   tallBox((SHAFT.x1 - 6) * M, ((WALL_Y + SHAFT.y1) / 2) * M, 0.12, (SHAFT.y1 - WALL_Y) * M, shaftMat); // восток
   tallBox(((SHAFT.x0 + SHAFT.x1) / 2) * M, (SHAFT.y1 - 7) * M, sw, 0.15, shaftMat); // юг
   obstacles.push(rect(SHAFT.x0, WALL_Y, 12, SHAFT.y1 - WALL_Y), rect(SHAFT.x1 - 12, WALL_Y, 12, SHAFT.y1 - WALL_Y), rect(SHAFT.x0, SHAFT.y1 - 15, SHAFT.x1 - SHAFT.x0, 15));
+  obstacles.push(...stairBlockers(n));
 
   // северная стена клетки по высоте: плита с дверью на каждом из видимых уровней
   {

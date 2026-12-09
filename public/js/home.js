@@ -61,7 +61,15 @@ function showHover(n, ev) {
 }
 
 async function main() {
-  building = await fetch('/api/building').then((r) => r.json());
+  try {
+    building = await fetch('/api/building').then((r) => {
+      if (!r.ok) throw new Error('building');
+      return r.json();
+    });
+  } catch (e) {
+    $('heroTag').textContent = t('loadError');
+    return;
+  }
   renderFacts();
   renderRows();
   try {

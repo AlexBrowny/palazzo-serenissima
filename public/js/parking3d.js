@@ -239,10 +239,16 @@ export function buildParking(P, opts = {}) {
   group.add(floor);
 
   const concrete = new THREE.MeshStandardMaterial({ color: 0x9a968e, roughness: 0.95 });
-  // периметр: четыре стены внутрь
+  // периметр: четыре стены внутрь. В туре (noBackWall) южная стена разрезана у лифтового холла,
+  // иначе она закрывает двери лифтов в ядре дома
+  const lbx0 = P.lobby.x * M;
+  const lbx1 = (P.lobby.x + P.lobby.w) * M;
+  const south = opts.noBackWall
+    ? [{ w: lbx0, x: lbx0 / 2, z: L, ry: Math.PI }, { w: W - lbx1, x: (lbx1 + W) / 2, z: L, ry: Math.PI }]
+    : [{ w: W, x: W / 2, z: L, ry: Math.PI }];
   const wallSpec = [
     { w: W, x: W / 2, z: 0, ry: 0 },
-    { w: W, x: W / 2, z: L, ry: Math.PI },
+    ...south,
     { w: L, x: 0, z: L / 2, ry: Math.PI / 2 },
     { w: L, x: W, z: L / 2, ry: -Math.PI / 2 },
   ];

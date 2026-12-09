@@ -4,7 +4,9 @@
 
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
-  const floorNo = Number(params.get('f')) || 2;
+  // ?f= — целый номер этажа; мусор или пусто — 2-й этаж; несуществующий номер обработает main()
+  const rawFloor = params.get('f');
+  const floorNo = rawFloor && /^\d{1,3}$/.test(rawFloor) ? Number(rawFloor) : 2;
   const fmt = (v) => v.toFixed(1).replace('.', ',');
 
   let building = null;
@@ -30,7 +32,8 @@
     const counts = { 1: 0, 2: 0, 3: 0 };
     data.flats.forEach(({ flat }) => { counts[flat.rooms]++; });
     $('floorSub').textContent = data.flats.length
-      ? `${t('flatsCount', { n: data.flats.length })} · 1к: ${counts[1]} · 2к: ${counts[2]} · 3к: ${counts[3]}`
+      ? `${t('flatsCount', { n: data.flats.length })} · ` +
+        [1, 2, 3].map((r) => `${r}${t('roomsShort')}: ${counts[r]}`).join(' · ')
       : '';
     document.querySelectorAll('[data-rooms]').forEach((b) => b.classList.toggle('active', Number(b.dataset.rooms) === filter));
     $('filter').hidden = !data.flats.length;
@@ -121,6 +124,7 @@
       ]);
     } catch (e) {
       $('floorTitle').textContent = t('floorNotFound');
+      $('startTour').disabled = true;
       return;
     }
     render();
@@ -135,11 +139,13 @@
     })
   );
   $('startTour').addEventListener('click', () => {
+    if (!data) return; // этаж не загрузился
     import('./tour.js').then((m) => m.startTour({ level: floorNo }));
   });
   document.addEventListener('langchange', render);
   document.addEventListener('keydown', (e) => {
     if (!building) return;
+    if (document.documentElement.classList.contains('in3d')) return; // в туре стрелки свои
     if (e.key === 'ArrowUp' && floorNo < building.floorsCount) location.href = `/floor.html?f=${floorNo + 1}`;
     if (e.key === 'ArrowDown' && floorNo > 1) location.href = `/floor.html?f=${floorNo - 1}`;
   });

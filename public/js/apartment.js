@@ -155,7 +155,8 @@ function resize() {
 
 // ---------- Прогулка: тур по дому, начиная с этой квартиры ----------
 function enterWalk() {
-  import('./tour.js').then((m) => m.startTour({ flatId: data.flat.id, height: Number($('userHeight').value) }));
+  // та же расстановка мебели, что сейчас на схеме и в 3D-превью
+  import('./tour.js').then((m) => m.startTour({ flatId: data.flat.id, variant: data.variant || 0, height: Number($('userHeight').value) }));
 }
 
 // ---------- Запуск ----------

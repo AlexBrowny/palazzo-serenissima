@@ -178,9 +178,20 @@ export async function enter(opts) {
   }
   e.info.textContent = t('loading');
 
-  if (!walkRenderer) walkRenderer = newRenderer(e.canvas);
-  const scene = await opts.build();
-  applyEnvironment(walkRenderer, scene, 0.3);
+  // Без WebGL или при ошибке сборки сцены оверлей не должен залипнуть: убираем его и сообщаем
+  let scene;
+  try {
+    if (!walkRenderer) walkRenderer = newRenderer(e.canvas);
+    scene = await opts.build();
+    applyEnvironment(walkRenderer, scene, 0.3);
+  } catch (err) {
+    console.error(err);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    e.overlay.hidden = true;
+    document.documentElement.classList.remove('in3d');
+    if (opts.onClose) opts.onClose();
+    return fail('webglError');
+  }
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 1500);
   camera.rotation.order = 'YXZ';

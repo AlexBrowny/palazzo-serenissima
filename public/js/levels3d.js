@@ -117,9 +117,14 @@ function residential(n, ctx, level) {
     layout.walls.forEach((w) => obstacles.push(rectToFloor(flat, w)));
     setFurnitureObstacles(info, obstacles, items, ctx.furnished);
     for (const d of apt.userData.doors) {
-      const door = { entry: d, info, floorBlock: rectToFloor(flat, d.blockClosed), center: pointToFloor(flat, d.center.x, d.center.y) };
+      const door = {
+        entry: d, info,
+        floorBlock: rectToFloor(flat, d.blockClosed), // закрытая створка в проёме
+        openBlock: rectToFloor(flat, d.blockOpen), // открытая створка у стены
+        center: pointToFloor(flat, d.center.x, d.center.y),
+      };
       info.doors.push(door);
-      if (!d.open) obstacles.push(door.floorBlock);
+      obstacles.push(d.open ? door.openBlock : door.floorBlock);
     }
     flats.push(info);
 
@@ -411,6 +416,16 @@ function parkingLevel(n, ctx, level) {
   const back = P.lobbyWalls[2];
   const all = [...P.columns, ...P.lobbyWalls.filter((w) => w !== back), P.barrier, ...P.cars];
   for (const r of all) level.obstacles.push(rect(r.x + P.origin.x, r.y + P.origin.y, r.w, r.l));
+  // южная стена паркинга: сплошная, кроме проёма холла, а щели между стенами холла и ядром закрыты
+  const southY = P.origin.y + P.length;
+  const lx0 = P.lobby.x + P.origin.x;
+  const lx1 = lx0 + P.lobby.w;
+  level.obstacles.push(
+    rect(0, southY, lx0, 20),
+    rect(lx1, southY, P.width - lx1, 20),
+    rect(lx0, southY, CORE.x0 - lx0, 20),
+    rect(CORE.x1, southY, lx1 - CORE.x1, 20)
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -431,6 +446,14 @@ export function buildLevel(n, ctx) {
   else if (n === 17) roof(n, ctx, level);
   else residential(n, ctx, level);
 
+  // в проёме стоит игрок: такую дверь закрывать нельзя, иначе он окажется внутри препятствия
+  const inDoorway = (center) => {
+    const run = ctx.getRun && ctx.getRun();
+    if (!run || Math.hypot(run.pos.x - center.x, run.pos.y - center.y) >= 55) return false;
+    ctx.say(t('doorBlocked'));
+    return true;
+  };
+
   // действия: двери квартир, дверь на лестницу и (на крыше) дверь на террасу
   level.interactables = () => {
     const out = [];
@@ -438,7 +461,10 @@ export function buildLevel(n, ctx) {
     out.push({
       x: core.stairDoor.center.x, y: core.stairDoor.center.y, z: base, reach: 170,
       label: () => (core.stairDoor.open ? t('closeStair') : t('openStair')),
-      action: () => toggleStairDoor(core, level.obstacles, !core.stairDoor.open),
+      action: () => {
+        if (core.stairDoor.open && inDoorway(core.stairDoor.center)) return;
+        toggleStairDoor(core, level.obstacles, !core.stairDoor.open);
+      },
     });
     if (level.roofDoor) {
       const rd = level.roofDoor;
@@ -446,6 +472,7 @@ export function buildLevel(n, ctx) {
         x: 2100, y: 860, z: base, reach: 170,
         label: () => (rd.open ? t('closeDoor') : t('openTerrace')),
         action: () => {
+          if (rd.open && inDoorway({ x: 2100, y: 860 })) return;
           rd.open = !rd.open;
           rd.target = rd.open ? -Math.PI / 2 : 0;
           const i = level.obstacles.indexOf(rd.block);
@@ -470,19 +497,27 @@ export function buildLevel(n, ctx) {
   // открыть/закрыть дверь квартиры; закрыть нельзя, если в проёме стоит человек
   level.toggleDoor = (door) => {
     const e = door.entry;
-    const run = ctx.getRun && ctx.getRun();
+    const swap = (from, to) => {
+      const i = level.obstacles.indexOf(from);
+      if (i >= 0) level.obstacles.splice(i, 1);
+      if (!level.obstacles.includes(to)) level.obstacles.push(to);
+    };
     if (e.open) {
-      if (run && Math.hypot(run.pos.x - door.center.x, run.pos.y - door.center.y) < 55) {
-        ctx.say(t('doorBlocked'));
-        return;
-      }
+      if (inDoorway(door.center)) return;
       e.info = door.info;
       door.info.apt.userData.setDoorOpen(e, false);
-      if (!level.obstacles.includes(door.floorBlock)) level.obstacles.push(door.floorBlock);
+      swap(door.openBlock, door.floorBlock);
     } else {
+      // створка не должна открыться в игрока
+      const run = ctx.getRun && ctx.getRun();
+      const b = door.openBlock;
+      const r = window.Walk.PLAYER_RADIUS;
+      if (run && run.pos.x > b.x - r && run.pos.x < b.x + b.w + r && run.pos.y > b.y - r && run.pos.y < b.y + b.l + r) {
+        ctx.say(t('doorSwingBlocked'));
+        return;
+      }
       door.info.apt.userData.setDoorOpen(e, true);
-      const i = level.obstacles.indexOf(door.floorBlock);
-      if (i >= 0) level.obstacles.splice(i, 1);
+      swap(door.floorBlock, door.openBlock);
     }
   };
 

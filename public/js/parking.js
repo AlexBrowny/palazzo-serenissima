@@ -198,7 +198,10 @@ function findSpot() {
   const id = $('spotInput').value.trim().toUpperCase();
   highlighted = null;
   if (!id) { say('', ''); drawPlan(); return; }
-  const spot = P.spots.find((s) => s.id === id || s.id === id.replace(/^([AB])-?(\d)$/, '$1-0$2'));
+  // A12, A-12, a 12, A-3 → A-12 / A-03
+  const m = id.match(/^([AB])[\s-]?(\d{1,2})$/);
+  const norm = m ? `${m[1]}-${m[2].padStart(2, '0')}` : id;
+  const spot = P.spots.find((s) => s.id === norm);
   if (spot) {
     highlighted = spot;
     const busy = P.cars.some((c) => c.spot === spot.id);
@@ -209,9 +212,14 @@ function findSpot() {
   drawPlan();
 }
 
+const loadParking = () => fetch(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`).then((r) => {
+  if (!r.ok) throw new Error('parking');
+  return r.json();
+});
+
 async function main() {
   try {
-    P = await fetch(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`).then((r) => r.json());
+    P = await loadParking();
   } catch (e) {
     say('error', t('parkingError'));
     return;
@@ -228,7 +236,12 @@ async function main() {
 // Случайная перестановка машин: сервер строит другой вариант парковки
 $('shuffleCars').addEventListener('click', async () => {
   if (!P) return;
-  P = await fetch(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`).then((r) => r.json());
+  try {
+    P = await loadParking();
+  } catch (e) {
+    say('error', t('parkingError'));
+    return;
+  }
   if (carsGroup) { scene.remove(carsGroup); disposeTree(carsGroup); }
   if (scene) { carsGroup = buildParking(P, { interior: false }); scene.add(carsGroup); render(); }
   renderFacts();
@@ -236,6 +249,6 @@ $('shuffleCars').addEventListener('click', async () => {
 });
 $('spotInput').addEventListener('input', findSpot);
 $('enter3d').addEventListener('click', () => { if (P) enterWalk(); });
-document.addEventListener('langchange', () => { renderFacts(); drawPlan(); });
+document.addEventListener('langchange', () => { if (!P) return; renderFacts(); drawPlan(); });
 window.__parking = { get data() { return P; } };
 main();

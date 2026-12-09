@@ -17,6 +17,14 @@ const json = (url) => fetch(url).then((r) => {
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Ошибка входа в тур: оверлей уже скрыт, поэтому пишем в строку сообщений страницы (или в окно)
+function report(text) {
+  const el = document.getElementById('message');
+  if (!el) { window.alert(text); return; }
+  el.className = 'message error';
+  el.textContent = text;
+}
+
 // Забрать из группы все лампы и общий свет: вместо них светит небольшой пул ламп рядом с игроком
 function harvestLights(group) {
   group.updateMatrixWorld(true);
@@ -67,6 +75,11 @@ export async function startTour(opts = {}) {
       if (startFlat) startLevel = startFlat.floor;
     }
     await Promise.all([loadFloor(startLevel), loadFloor(startLevel + 1), loadFloor(startLevel - 1)]);
+    // со страницы квартиры тур открывается с той же расстановкой мебели, что на схеме
+    if (startFlat && opts.variant) {
+      const entry = floorData(startLevel) && floorData(startLevel).flats.find((e) => e.flat.id === startFlat.id);
+      if (entry) entry.items = (await json(`/api/apartments/${startFlat.id}?variant=${opts.variant}`)).items;
+    }
 
     // ---------- Мир ----------
     const root = new THREE.Scene();
@@ -167,15 +180,27 @@ export async function startTour(opts = {}) {
       walker.setPanel(null);
       say(t('ridingTo', { l: levelName(target) }), 1600);
       const from = current;
-      await walker.fade(true, 380);
-      await loadFloor(target);
-      applyLevel(target);
-      walker.replaceScene(root, lvl.obstacles);
-      walker.teleport({ pos: { x: LIFTS[0].cx, y: 1235 }, base: levelCm(target), yaw: 0, pitch: -0.04 });
-      await sleep(Math.min(1400, 250 + Math.abs(target - from) * 60));
-      await walker.fade(false, 520);
-      run.frozen = false;
-      riding = false;
+      // тур могли закрыть во время любого ожидания: тогда дальше ничего не делаем
+      const alive = () => walker.getRun() === run;
+      try {
+        await walker.fade(true, 380);
+        if (!alive()) return;
+        await loadFloor(target);
+        if (!alive()) return;
+        applyLevel(target);
+        walker.replaceScene(root, lvl.obstacles);
+        walker.teleport({ pos: { x: LIFTS[0].cx, y: 1235 }, base: levelCm(target), yaw: 0, pitch: -0.04 });
+        await sleep(Math.min(1400, 250 + Math.abs(target - from) * 60));
+        if (!alive()) return;
+      } catch (e) {
+        say(t('rideError'));
+      } finally {
+        if (alive()) {
+          await walker.fade(false, 520);
+          run.frozen = false;
+        }
+        riding = false;
+      }
     }
 
     function panelHtml() {
@@ -224,7 +249,6 @@ export async function startTour(opts = {}) {
         // если мебель оказалась под игроком — отодвигаем его на свободное место
         const free = window.Walk.spawnPoint(bounds, lvl.obstacles, window.Walk.PLAYER_RADIUS, run.pos);
         if (free) run.pos = free;
-        spots = harvestLights(lvl.group);
         say(t('shuffled'));
       } catch (e) {
         say(t('aptNotFound'));
@@ -240,6 +264,12 @@ export async function startTour(opts = {}) {
       for (const info of lvl.flats) {
         info.apt.userData.furniture.visible = furnished;
         setFurnitureObstacles(info, lvl.obstacles, info.items, furnished);
+      }
+      // вернувшаяся мебель могла встать на место игрока — отодвигаем его
+      const run = walker.getRun();
+      if (run) {
+        const free = window.Walk.spawnPoint(bounds, lvl.obstacles, window.Walk.PLAYER_RADIUS, run.pos);
+        if (free) run.pos = free;
       }
       say(furnished ? t('furnishedOn') : t('furnishedOff'));
     };
@@ -306,7 +336,7 @@ export async function startTour(opts = {}) {
       keepScene: true,
       title: t('tourTitle'),
       help: t('tourHelp'),
-      onError: (key) => { touring = false; say(t(key)); },
+      onError: (key) => { touring = false; report(t(key)); },
       build: async () => root,
     });
     const panel = walker.panelElement();
@@ -319,6 +349,6 @@ export async function startTour(opts = {}) {
   } catch (e) {
     touring = false;
     console.error(e);
-    walker.toast(String(e && e.message ? e.message : e));
+    report(t('tourError'));
   }
 }

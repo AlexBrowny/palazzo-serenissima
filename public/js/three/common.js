@@ -28,6 +28,7 @@ export function disposeTree(root) {
   root.traverse((o) => {
     if (o.isLight && o.dispose) o.dispose();
     if (!o.isMesh) return;
+    if (o.isInstancedMesh) o.dispose(); // буферы матриц и цветов экземпляров
     if (!o.geometry.userData.shared) o.geometry.dispose();
     mats(o).forEach((m) => {
       if (m.userData.shared) return;
