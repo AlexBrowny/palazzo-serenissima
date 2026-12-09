@@ -119,6 +119,21 @@ const MAKERS = {
     }
   }),
 
+  // тёмные деревянные рейки стен общих зон: рейка 4 см, шаг 6 см, между ними чёрный зазор
+  slats: () => canvasTexture(512, (g, S) => {
+    const rnd = window.RNG.create('slats');
+    g.fillStyle = '#0c0f13';
+    g.fillRect(0, 0, S, S);
+    const step = S / (TILE_M / 0.06);
+    for (let x = 0; x < S; x += step) {
+      const v = rnd.int(-6, 6);
+      g.fillStyle = `rgb(${58 + v}, ${45 + v}, ${36 + v})`;
+      g.fillRect(x, 0, step * 0.68, S);
+      g.fillStyle = 'rgba(255,255,255,0.05)';
+      g.fillRect(x, 0, 1, S);
+    }
+  }),
+
   // бетонная плитка улиц и площадей 80 × 80 см
   paver: () => canvasTexture(512, (g, S) => {
     const rnd = window.RNG.create('paver');
@@ -191,6 +206,7 @@ const MATERIALS = {
   oak: () => std({ map: texture('oak'), roughness: 0.55 }),
   graphiteStone: () => std({ map: texture('graphite'), roughness: 0.22, metalness: 0.1 }),
   graphitePanel: () => std({ color: 0x232a33, roughness: 0.38, metalness: 0.55 }),
+  slats: () => std({ map: texture('slats'), roughness: 0.6 }),
   paver: () => std({ map: texture('paver'), roughness: 0.92 }),
   concrete: () => std({ map: texture('concrete'), roughness: 0.95 }),
   whiteComposite: () => std({ color: 0xeef0f2, roughness: 0.42 }),

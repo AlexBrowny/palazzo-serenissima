@@ -91,7 +91,7 @@ export async function startTour(opts = {}) {
     const hemi = new THREE.HemisphereLight(0xf3f7ff, 0xb8bfc6, 1.15);
     root.add(hemi);
     // день и ночь: общий с главной выбор; свечение подключится, когда появится вид прогулки
-    let dayNight = createDayNight({ scene: root, hemi });
+    let dayNight = createDayNight({ scene: root, hemi, hemiScale: 0.45 });
     const pool = [];
     for (let i = 0; i < POOL; i++) {
       const l = new THREE.PointLight(0xfff0d8, 0, 0, 2);
@@ -349,7 +349,7 @@ export async function startTour(opts = {}) {
       build: async () => root,
     });
     // теперь у прогулки есть вид со свечением: день и ночь управляют и силой bloom
-    dayNight = createDayNight({ scene: root, hemi, view: walker.getView() });
+    dayNight = createDayNight({ scene: root, hemi, view: walker.getView(), hemiScale: 0.45 });
     const panel = walker.panelElement();
     if (panel) {
       panel.onclick = (e) => {

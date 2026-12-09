@@ -191,7 +191,7 @@ export async function enter(opts) {
       walkRenderer = walkView.renderer;
     }
     scene = await opts.build();
-    applyEnvironment(walkRenderer, scene, 0.3);
+    applyEnvironment(walkRenderer, scene, 0.22);
   } catch (err) {
     console.error(err);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
