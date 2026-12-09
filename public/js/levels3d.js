@@ -2,7 +2,7 @@
 // Все координаты — на плане этажа (см), сцена — в метрах; группа уровня стоит на высоте (n − 1) · 3,3 м.
 // buildLevel(n, ctx) возвращает { group, obstacles, interactables(), update(dt), dispose(), flats }.
 import { THREE, M, makeFurniture, placeFurniture, disposeTree } from './three/common.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 import { fm } from './three/materials.js';
 import { buildApartment, disposeApartment } from './apartment3d.js';
 import { buildParking as buildParkingScene } from './parking3d.js';

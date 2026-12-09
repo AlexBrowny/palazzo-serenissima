@@ -6,7 +6,7 @@
 // Координаты в метрах: x — вдоль дома (0…50), z — вглубь (север z = 0, юг z = 20), y — вверх.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { THREE } from './three/common.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 
 const geoCache = new Map();
 const cached = (key, make) => {

@@ -5,7 +5,7 @@
 // стены срезаны на высоте 1,4 м, наружных слоёв нет.
 import { THREE, M, makeFurniture, placeFurniture, disposeTree } from './three/common.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 import { fm, splitWallMaterial } from './three/materials.js';
 
 const BEDROOM_PAPER = ['verde', 'celeste', 'salvia', 'rosa', 'azzurro'];

@@ -1,7 +1,8 @@
 // Обзорный 3D-вид дома Palazzo Serenissima с орбитальной камерой, подсветкой этажа под курсором
 // и выбором квартир по числу комнат. Мир и фасад строятся в world3d.js.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, newRenderer } from './three/common.js';
+import { THREE } from './three/common.js';
+import { createView } from './three/renderkit.js';
 import { buildEnvironment, buildFacade } from './world3d.js';
 
 const DARK = new THREE.Color(0x27374a);
@@ -19,8 +20,8 @@ export function createFacade(canvas, building, hooks = {}) {
   const cx = W / 2;
   const cz = D / 2;
 
-  const renderer = newRenderer(canvas);
-  renderer.shadowMap.enabled = false;
+  const view = createView(canvas, { shadows: false, bloom: 0.7, onChange: () => requestRender() });
+  const renderer = view.renderer;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xcfe0ee);
   scene.fog = new THREE.Fog(0xdfe6e8, 200, 520);
@@ -34,7 +35,7 @@ export function createFacade(canvas, building, hooks = {}) {
   let queued = false;
   const render = () => {
     queued = false;
-    if (canvas.clientWidth > 0) renderer.render(scene, camera);
+    if (canvas.clientWidth > 0) view.render(scene, camera);
   };
   const requestRender = () => {
     if (queued) return;
@@ -135,7 +136,7 @@ export function createFacade(canvas, building, hooks = {}) {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    view.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     if (!userMoved) fitCamera();
@@ -144,5 +145,5 @@ export function createFacade(canvas, building, hooks = {}) {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  return { setFilter, highlightFloor, render: requestRender, renderer, scene, camera, controls, TOP };
+  return { setFilter, highlightFloor, render: requestRender, renderer, view, scene, camera, controls, TOP };
 }

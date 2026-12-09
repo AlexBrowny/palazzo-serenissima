@@ -2,7 +2,7 @@
 // Координаты — на плане этажа, в сантиметрах; сцена — в метрах (1 см = 0.01), y — высота.
 // Уровень n лежит на высоте (n − 1) · 3,3 м: паркинг n = 0 (−3,3 м), лобби n = 1, жилые 2…16, крыша 17.
 import { THREE, M } from './three/common.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 import { fm } from './three/materials.js';
 
 export const FH = 330; // высота этажа, см

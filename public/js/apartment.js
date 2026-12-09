@@ -1,6 +1,7 @@
 // Страница квартиры: карточка, 2D-схема, 3D-просмотр в разрезе, прогулка по квартире.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, M, ready, newRenderer, applyEnvironment } from './three/common.js';
+import { THREE, M, ready, applyEnvironment } from './three/common.js';
+import { createView } from './three/renderkit.js';
 import * as walker from './three/walker.js';
 import { buildApartment, disposeApartment } from './apartment3d.js';
 
@@ -103,6 +104,7 @@ function drawPlan() {
 // ---------- 3D в разрезе ----------
 const canvas = $('preview3d');
 let renderer = null;
+let view = null;
 let scene = null;
 let camera = null;
 let controls = null;
@@ -111,7 +113,8 @@ let userMoved = false;
 
 function initPreview() {
   try {
-    renderer = newRenderer(canvas);
+    view = createView(canvas, { bloom: 0.35, onChange: () => render() });
+    renderer = view.renderer;
   } catch (e) {
     canvas.parentElement.hidden = true;
     $('views').classList.remove('split', 'only3d');
@@ -176,14 +179,14 @@ function build3d() {
 }
 
 function render() {
-  if (renderer && canvas.clientWidth > 0) renderer.render(scene, camera);
+  if (view && canvas.clientWidth > 0) view.render(scene, camera);
 }
 
 function resize() {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   if (!renderer || !w || !h) return;
-  renderer.setSize(w, h, false);
+  view.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (data && !userMoved) fitCamera();

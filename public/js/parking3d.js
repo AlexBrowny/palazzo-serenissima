@@ -2,7 +2,7 @@
 // лифтовой холл в венецианском стиле (терраццо, мрамор, стрельчатая арка).
 // Координаты как на плане: 1 см = 0.01 единицы сцены, x → X, y → Z.
 import { THREE, M } from './three/common.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 import { Asm } from './three/furniture.js';
 
 function concreteTexture(w, h, seed, draw) {

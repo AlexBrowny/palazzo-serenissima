@@ -2,7 +2,7 @@
 // Всё рисуется кодом на Canvas и кэшируется. Для кафеля у стен есть составной материал:
 // внизу кафель, выше обои (граница задаётся по высоте над полом).
 import * as THREE from 'three';
-import { canvasTexture, wrapDraw } from './venetian.js';
+import { canvasTexture, wrapDraw } from './hitech.js';
 
 const cache = new Map();
 const rng = (seed) => window.RNG.create(seed);
