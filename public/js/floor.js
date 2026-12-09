@@ -64,6 +64,9 @@
       link.dataset.rooms = f.rooms;
       link.style.cssText = `left:${pct(f.x, P.width)};top:${pct(y, P.depth)};width:${pct(f.w, P.width)};height:${pct(f.d, P.depth)}`;
       link.innerHTML = '<canvas></canvas><span class="fpLabel"><b></b><i></i></span>';
+      const miniPlan = link.querySelector('canvas');
+      miniPlan.setAttribute('role', 'img');
+      miniPlan.setAttribute('aria-label', t('ariaFlatPlan', { n: f.number }));
       link.querySelector('b').textContent = f.number;
       link.querySelector('i').textContent = `${f.rooms}${t('roomsShort')} · ${fmt(f.area.total)} ${t('m2')}`;
       link.title = `${t('aptTitle', { n: f.number })} · ${f.corner ? t('cornerFlat') : t('rowFlat')}`;

@@ -142,6 +142,14 @@ const I18N = {
     parkingLevel: 'уровень −1',
     // парковка
     parkingPageTitle: 'Парковка',
+    aria3dFacade: '3D-фасад дома',
+    ariaPlan: 'Схема квартиры',
+    ariaPreview3d: '3D-вид квартиры в разрезе',
+    ariaParkingPlan: 'Схема парковки',
+    ariaParkingPreview3d: '3D-вид парковки',
+    ariaRoomPlan: 'Схема комнаты',
+    ariaRoomPreview3d: '3D-вид комнаты',
+    ariaFlatPlan: 'Схема квартиры {n}',
     parkingTitle: 'Подземная парковка',
     parkingSub: 'Уровень −1 · лифты прямо в дом',
     findSpot: 'Найти место',
@@ -314,6 +322,14 @@ const I18N = {
     parkingLevel: '−1 daraja',
     // avtoturargoh
     parkingPageTitle: 'Avtoturargoh',
+    aria3dFacade: "Uyning 3D jabhasi",
+    ariaPlan: 'Kvartira sxemasi',
+    ariaPreview3d: "Kvartiraning kesimdagi 3D ko'rinishi",
+    ariaParkingPlan: 'Avtoturargoh sxemasi',
+    ariaParkingPreview3d: "Avtoturargohning 3D ko'rinishi",
+    ariaRoomPlan: 'Xona sxemasi',
+    ariaRoomPreview3d: "Xonaning 3D ko'rinishi",
+    ariaFlatPlan: '{n}-kvartira sxemasi',
     parkingTitle: 'Yer osti avtoturargohi',
     parkingSub: "−1 daraja · liftlar to'g'ri uyga",
     findSpot: 'Joy topish',
@@ -360,6 +376,11 @@ function setLang(lang) {
   document.documentElement.lang = currentLang;
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     el.textContent = t(el.dataset.i18n);
+  });
+  // подписи для скринридера у схем и 3D-видов (canvas сам ничего не сообщает)
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', t(el.dataset.i18nAria));
   });
   document.title = t(document.documentElement.dataset.title || 'title');
   document.querySelectorAll('[data-lang]').forEach((b) => {
