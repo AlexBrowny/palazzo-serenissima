@@ -47,7 +47,7 @@
   Угловая квартира — салотто (кухня-гостиная на всю глубину, окна на два фасада) и хозяйская спальня с ванной.
 
 ## Команды
-- `npm install`, `npm start` (порт 3000, или `PORT=…`), `npm test` (`node --test`).
+- `npm install`, `npm start` (порт 3000, или `PORT=…`), `npm run dev` (то же с автоперезапуском при правке файлов, `node --watch`), `npm test` (`node --test`).
 
 ## GitHub MCP-сервер (официальный, локальный)
 Установлен официальный `github/github-mcp-server` v2.3.0 (Windows x86_64, контрольная сумма сверена с релизом) в `.tools/github-mcp-server/bin/`
