@@ -83,6 +83,44 @@ test('/api/floors/:n?items=1: мебель квартир этажа', async () 
   assert.equal(full.ceiling, 300);
 });
 
+test('variant: не целое число от 0 до 2 000 000 000 — 400 с понятным JSON', async () => {
+  for (const bad of ['abc', '-1', '1.5', '2000000001', '99999999999', '', '1e3', '0x10', '1&variant=2']) {
+    for (const url of ['/api/apartments/07-03', '/api/parking']) {
+      const { status, body } = await get(`${url}?variant=${bad}`);
+      assert.equal(status, 400, `${url}?variant=${bad}`);
+      assert.equal(body.error, 'variant must be an integer 0..2000000000');
+    }
+  }
+});
+
+test('variant: границы 0 и 2 000 000 000 допустимы', async () => {
+  assert.equal((await get('/api/apartments/07-03?variant=0')).status, 200);
+  const top = await get('/api/apartments/07-03?variant=2000000000');
+  assert.equal(top.status, 200);
+  assert.equal(top.body.variant, 2000000000);
+  assert.equal((await get('/api/parking?variant=2000000000')).status, 200);
+});
+
+test('/api/apartments/:id: неверный формат id — 400, верный, но неизвестный — 404', async () => {
+  for (const bad of ['abc', '7-3', '07-3', '007-03', '07_03', '07-03x']) {
+    const { status, body } = await get('/api/apartments/' + bad);
+    assert.equal(status, 400, bad);
+    assert.ok(body.error);
+  }
+  assert.equal((await get('/api/apartments/99-99')).status, 404);
+  assert.equal((await get('/api/apartments/07-03')).status, 200);
+});
+
+test('/api/floors/:n: не целое число — 400, неизвестный этаж — 404', async () => {
+  for (const bad of ['abc', '-1', '1.5', '7x', '1e1']) {
+    const { status, body } = await get('/api/floors/' + bad);
+    assert.equal(status, 400, bad);
+    assert.ok(body.error);
+  }
+  assert.equal((await get('/api/floors/99')).status, 404);
+  assert.equal((await get('/api/floors/7')).status, 200);
+});
+
 test('/api/parking?variant=: машины меняются, парковка стыкуется с ядром дома', async () => {
   const a = (await get('/api/parking?variant=11')).body;
   const b = (await get('/api/parking?variant=12')).body;

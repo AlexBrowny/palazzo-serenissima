@@ -29,10 +29,21 @@ function itemsOf(id, variant) {
   }
   return furnitureCache.get(key);
 }
-const readVariant = (q) => {
-  const v = Number.parseInt(q, 10);
-  return Number.isFinite(v) && v >= 0 ? v : 0;
-};
+
+// Проверка параметров запроса: неверный формат — 400, верный, но неизвестный — 404
+const MAX_VARIANT = 2000000000;
+const APARTMENT_ID = /^\d{2}-\d{2}$/;
+const FLOOR_NUMBER = /^\d+$/;
+
+// variant: не задан — 0; целое 0..MAX_VARIANT — число; всё остальное (abc, -1, 1.5, пусто, массив) — null
+function parseVariant(raw) {
+  if (raw === undefined) return 0;
+  if (typeof raw !== 'string' || !/^\d{1,10}$/.test(raw)) return null;
+  const v = Number(raw);
+  return v <= MAX_VARIANT ? v : null;
+}
+const badRequest = (res, message) => res.status(400).json({ error: message });
+const badVariant = (res) => badRequest(res, `variant must be an integer 0..${MAX_VARIANT}`);
 
 app.get('/api/catalog', (req, res) => {
   fs.readFile(CATALOG, 'utf8', (err, text) => {
@@ -52,14 +63,17 @@ app.get('/api/building', (req, res) => {
 
 // Квартира целиком: планировка и мебель
 app.get('/api/apartments/:id', (req, res) => {
+  if (!APARTMENT_ID.test(req.params.id)) return badRequest(res, 'apartment id must look like 07-03');
+  const variant = parseVariant(req.query.variant);
+  if (variant === null) return badVariant(res);
   const flat = building.flat(req.params.id);
   if (!flat) return res.status(404).json({ error: 'apartment not found' });
-  const variant = readVariant(req.query.variant);
   res.json({ flat, layout: building.layoutOf(flat.id), items: itemsOf(flat.id, variant), variant, ceiling: config.ceiling });
 });
 
 // Этаж: квартиры с планировками (без мебели)
 app.get('/api/floors/:n', (req, res) => {
+  if (!FLOOR_NUMBER.test(req.params.n)) return badRequest(res, 'floor number must be an integer');
   const floor = building.floors.find((f) => String(f.n) === req.params.n);
   if (!floor) return res.status(404).json({ error: 'floor not found' });
   const withItems = req.query.items === '1';
@@ -76,7 +90,8 @@ app.get('/api/floors/:n', (req, res) => {
 
 // Парковка: variant — вариант случайной расстановки машин
 app.get('/api/parking', (req, res) => {
-  const variant = readVariant(req.query.variant);
+  const variant = parseVariant(req.query.variant);
+  if (variant === null) return badVariant(res);
   if (!parkingCache.has(variant)) {
     if (parkingCache.size > 50) parkingCache.clear();
     parkingCache.set(variant, variant === 0 ? parking : Building.buildParking(config, variant));
