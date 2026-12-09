@@ -13,6 +13,23 @@ import * as Quality from './quality.js';
 
 const PIXEL_RATIO = { high: 1.75, fast: 1 };
 
+// Замер FPS во время непрерывной анимации (логика — public/js/quality-logic.js, классический скрипт).
+// Три медленных окна подряд — режим «Быстрее» и одно уведомление (событие 'qualitydowngraded').
+const Logic = window.QualityLogic || null;
+const meter = Logic ? Logic.createMeter() : null;
+const history = [];
+function monitor() {
+  if (!meter || Quality.get() !== 'high') return;
+  const fps = meter.tick(performance.now());
+  if (fps === null) return;
+  history.push(fps);
+  if (history.length > 10) history.shift();
+  if (Logic.decide(history, { quality: Quality.get(), auto: Quality.wasAuto() }) !== 'downgrade') return;
+  history.length = 0;
+  Quality.set('fast', true);
+  document.dispatchEvent(new CustomEvent('qualitydowngraded'));
+}
+
 export function createView(canvas, opts = {}) {
   const renderer = newRenderer(canvas);
   // нейтральный тон: белые стены остаются белыми, а не желтеют, как при ACES
@@ -53,6 +70,7 @@ export function createView(canvas, opts = {}) {
     renderer,
     get quality() { return high() ? 'high' : 'fast'; },
     render(scene, camera) {
+      monitor();
       if (composer && high() && strength > 0) {
         renderPass.scene = scene;
         renderPass.camera = camera;

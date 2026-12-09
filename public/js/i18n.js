@@ -97,7 +97,9 @@ const I18N = {
     shuffled: 'Мебель переставлена: проходы в комнаты свободны.',
     // тур по дому
     tourTitle: 'Тур по дому',
-    tourHelp: 'Мышь — смотреть, WASD — ходить, Shift — бегом. E или клик — открыть и закрыть дверь, F — переставить мебель, V — убрать мебель. В лифте — цифра этажа (P — парковка, R — крыша). N — день или ночь. Esc — выйти.',
+    tourHelp: 'Мышь — смотреть, WASD — ходить, Shift — бегом. E или клик — открыть и закрыть дверь, F — переставить мебель, V — убрать мебель. В лифте — цифра этажа (P — парковка, R — крыша). N — день или ночь, Q — качество графики. Esc — выйти.',
+    qualityHighOn: 'Красивая графика',
+    qualityFastOn: 'Быстрая графика',
     nightOn: 'Ночь',
     dayOn: 'День',
     walkTour: 'Пройтись по дому',
@@ -130,7 +132,7 @@ const I18N = {
     toDay: 'Включить день',
     qualityToFast: 'Быстрая графика: без свечения и теней',
     qualityToHigh: 'Красивая графика: свечение и тени',
-    qualityDowngraded: 'Графика упрощена, чтобы картинка не тормозила. Вернуть — кнопкой со звёздочкой',
+    qualityDowngraded: 'Графика упрощена, чтобы картинка не тормозила. Вернуть можно кнопкой качества на главной или клавишей Q в прогулке',
     aptNotFound: 'Такой квартиры нет',
     // этаж
     floorPageTitle: 'Этаж',
@@ -302,7 +304,9 @@ const I18N = {
     shuffled: "Mebel qayta joylashtirildi: xonalarga o'tish yo'llari ochiq.",
     // uy bo'ylab sayr
     tourTitle: "Uy bo'ylab sayr",
-    tourHelp: "Sichqoncha — qarash, WASD — yurish, Shift — yugurish. E yoki bosish — eshikni ochish/yopish, F — mebelni qayta joylash, V — mebelni olib tashlash. Liftda — qavat raqami (P — avtoturargoh, R — tom). N — kun yoki tun. Esc — chiqish.",
+    tourHelp: "Sichqoncha — qarash, WASD — yurish, Shift — yugurish. E yoki bosish — eshikni ochish/yopish, F — mebelni qayta joylash, V — mebelni olib tashlash. Liftda — qavat raqami (P — avtoturargoh, R — tom). N — kun yoki tun, Q — grafika sifati. Esc — chiqish.",
+    qualityHighOn: 'Chiroyli grafika',
+    qualityFastOn: 'Tez grafika',
     nightOn: 'Tun',
     dayOn: 'Kun',
     walkTour: "Uy bo'ylab sayr qilish",
@@ -335,7 +339,7 @@ const I18N = {
     toDay: 'Kunduzni yoqish',
     qualityToFast: "Tez grafika: yorug'lik va soyalarsiz",
     qualityToHigh: "Chiroyli grafika: yorug'lik va soyalar",
-    qualityDowngraded: "Tasvir qotmasligi uchun grafika soddalashtirildi. Qaytarish — yulduzcha tugmasi",
+    qualityDowngraded: "Tasvir qotmasligi uchun grafika soddalashtirildi. Qaytarish — bosh sahifadagi sifat tugmasi yoki sayrda Q tugmasi",
     aptNotFound: "Bunday kvartira yo'q",
     // qavat
     floorPageTitle: 'Qavat',

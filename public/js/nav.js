@@ -60,6 +60,26 @@
   // порядковый номер карточек панели — для появления по очереди (CSS: animation-delay от --i)
   document.querySelectorAll('.panel > .card').forEach((card, i) => card.style.setProperty('--i', i));
 
+  // Уведомление на странице (например, качество 3D снижено автоматически)
+  function pageToast(text) {
+    let el = document.getElementById('pageToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pageToast';
+      el.className = 'pageToast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth; // перезапуск анимации
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 6000);
+  }
+  window.pageToast = pageToast;
+  document.addEventListener('qualitydowngraded', () => pageToast(t('qualityDowngraded')));
+
   setLang(get());
   updateThemeBtn();
   document.addEventListener('langchange', updateThemeBtn);

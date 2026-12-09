@@ -255,6 +255,13 @@ export async function startTour(opts = {}) {
       };
     }
     hotkeys.KeyP = () => { if (inCab()) ride(0); };
+    // Q — качество графики (под коротким затемнением: смена теней перекомпилирует шейдеры)
+    hotkeys.KeyQ = async () => {
+      await walker.fade(true, 160);
+      window.__quality.toggle();
+      say(t(window.__quality.get() === 'high' ? 'qualityHighOn' : 'qualityFastOn'), 1400);
+      await walker.fade(false, 260);
+    };
     // N — день или ночь
     hotkeys.KeyN = () => {
       if (!dayNight.animating) dayNight.toggle();

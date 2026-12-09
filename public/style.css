@@ -729,6 +729,28 @@ html.in3d, html.in3d body { overflow: hidden; }
 }
 .where3d::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); animation: pulse 1.8s ease-in-out infinite; }
 
+/* Уведомление поверх всего, даже поверх 3D-прогулки */
+.pageToast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 300;
+  max-width: min(560px, 90vw);
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--surface-strong);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow), 0 0 24px -8px var(--accent-glow);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2), transform var(--dur-2) var(--ease-out);
+}
+.pageToast.show { opacity: 1; transform: translate(-50%, 0); }
+
 /* ---------- Анимации ---------- */
 @keyframes rise {
   from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(4px); }

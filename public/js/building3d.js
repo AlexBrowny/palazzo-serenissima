@@ -236,11 +236,13 @@ export function createFacade(canvas, building, hooks = {}) {
   canvas.addEventListener('wheel', touch, { passive: true });
   let visible = true;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
+  const inTour = () => document.documentElement.classList.contains('in3d');
   setInterval(() => {
+    if (inTour()) { controls.autoRotate = false; return; } // под прогулкой дом не крутим
     if (reduced() || intro || document.hidden || !visible || controls.autoRotate) return;
     if (performance.now() - lastInput > IDLE_MS) {
       controls.autoRotate = true;
-      animate(() => controls.autoRotate && !document.hidden && visible);
+      animate(() => controls.autoRotate && !document.hidden && visible && !inTour());
     }
   }, 1000);
 
