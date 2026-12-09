@@ -23,6 +23,41 @@
   };
   const pad = (n) => String(n).padStart(2, '0');
 
+  // Модуль витража фасада: вертикальные оси через каждые 125 см от западного торца дома.
+  // Окна северного и южного фасадов стоят ровно на этих осях, поэтому окна разных этажей — друг над другом.
+  const FACADE_MODULE = 125;
+
+  // Оси сетки в координатах квартиры (x вдоль коридора от её левого края).
+  // Юг: квартира не повёрнута, x_дома = x + lx. Север: повёрнута на 180°, x_дома = x + w − lx.
+  function facadeAxes(x, w, north) {
+    const out = [];
+    for (let k = Math.ceil(x / FACADE_MODULE); k * FACADE_MODULE <= x + w; k++) {
+      const X = k * FACADE_MODULE;
+      out.push(north ? x + w - X : X - x);
+    }
+    return out;
+  }
+
+  // Балконы-консоли: перед фасадными окнами жилых комнат в шахматном порядке —
+  // на соседних этажах на одной оси балконов не бывает. Возвращает
+  // [{ floor, side, c (x на плане дома), w, flat, room }].
+  const BALCONY_ROOMS = ['living', 'kitchenliving', 'salotto', 'bedroom', 'room'];
+  function balconies(building) {
+    const out = [];
+    for (const flat of building.flats) {
+      const layout = building.layoutOf(flat.id);
+      for (const win of flat.facade) {
+        if (win.wall !== flat.side) continue;
+        const room = layout.rooms.find((r) => r.id === win.room);
+        if (!room || !BALCONY_ROOMS.includes(room.type)) continue;
+        const k = Math.round(win.c / FACADE_MODULE);
+        if ((k + flat.floor) % 2 !== 0) continue;
+        out.push({ floor: flat.floor, side: flat.side, c: win.c, w: win.w, flat: flat.id, room: win.room });
+      }
+    }
+    return out;
+  }
+
   // Набрать ровно length из квартир MIDDLE, не больше depth штук; null — не получилось
   function fill(length, depth, rnd) {
     if (length === 0) return [];
@@ -98,6 +133,7 @@
           const layoutCorner = north && spec.corner ? (spec.corner === 'left' ? 'right' : 'left') : spec.corner;
           const layout = Layout.generateApartment({
             id, w: spec.w, d: plate.flatDepth, rooms: spec.rooms, corner: layoutCorner, seed: config.seed,
+            facadeGrid: facadeAxes(x, spec.w, north),
           });
           layouts.set(id, layout);
           const flat = {
@@ -279,5 +315,5 @@
     };
   }
 
-  return { buildBuilding, buildParking, toFloor, rectToFloor, CAR_MODELS };
+  return { buildBuilding, buildParking, toFloor, rectToFloor, balconies, facadeAxes, FACADE_MODULE, CAR_MODELS };
 });
