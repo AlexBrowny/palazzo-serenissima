@@ -4,3 +4,9 @@ node_modules/
 !.env.example
 .tools/
 .claude/settings.local.json
+
+# Записи на показ: имена и телефоны клиентов, в git не попадают
+booking.json
+
+# Настройки MCP с токеном, вписанным вручную: в git не попадают (образец — .mcp.json.example)
+.mcp.json

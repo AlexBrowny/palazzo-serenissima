@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "github": {
+      "command": "node",
+      "args": ["scripts/github-mcp.js"]
+    },
+    "NEWAPT": {
+      "type": "http",
+      "url": "http://localhost:3001/mcp",
+      "headers": {
+        "Authorization": "Bearer вставь_токен_вручную"
+      }
+    }
+  }
+}
