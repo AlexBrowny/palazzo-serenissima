@@ -123,6 +123,7 @@ const I18N = {
     shuffleCars: 'Переставить машины',
     entranceLabel: 'вход',
     facadeLabel: 'фасад',
+    northShort: 'С',
     aptNotFound: 'Такой квартиры нет',
     // этаж
     floorPageTitle: 'Этаж',
@@ -320,6 +321,7 @@ const I18N = {
     shuffleCars: "Mashinalarni qayta joylash",
     entranceLabel: 'kirish',
     facadeLabel: 'jabha',
+    northShort: 'Sh',
     aptNotFound: "Bunday kvartira yo'q",
     // qavat
     floorPageTitle: 'Qavat',

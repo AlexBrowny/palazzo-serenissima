@@ -86,12 +86,15 @@
     applyFilter();
   }
 
-  function draw() {
-    for (const { canvas, entry } of canvases) {
-      window.drawApartmentPlan(canvas, { layout: entry.layout, items: [] }, {
-        mini: true, furniture: false, labels: false, rot180: entry.flat.rot180,
+  // animate — при первом показе схемы квартир прорисовываются по очереди
+  function draw(animate) {
+    canvases.forEach(({ canvas, entry }, i) => {
+      const paint = (progress) => window.drawApartmentPlan(canvas, { layout: entry.layout, items: [] }, {
+        mini: true, furniture: false, labels: false, rot180: entry.flat.rot180, progress,
       });
-    }
+      if (animate === true) window.PlanAnim.run(canvas, paint, 750, 150 + i * 45);
+      else if (!window.PlanAnim.running(canvas)) paint(1);
+    });
   }
 
   function applyFilter() {
@@ -111,7 +114,7 @@
     $('lobby').hidden = true;
     $('floorPlan').hidden = false;
     buildPlan();
-    draw();
+    draw($('floorPlan').classList.contains('reveal'));
   }
 
   async function main() {
@@ -131,7 +134,8 @@
     $('floorPlan').classList.add('reveal'); // квартиры появляются по очереди только при первом показе
     render();
     setTimeout(() => $('floorPlan').classList.remove('reveal'), 2000);
-    new ResizeObserver(draw).observe($('floorPlan'));
+    new ResizeObserver(() => draw(false)).observe($('floorPlan'));
+    document.addEventListener('themechange', () => draw(false));
   }
 
   document.querySelectorAll('[data-rooms]').forEach((b) =>

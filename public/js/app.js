@@ -321,6 +321,8 @@
     save();
     render();
   });
+  document.addEventListener('themechange', () => planner.draw());
+  if (document.fonts) document.fonts.ready.then(() => planner.draw());
 
   document.addEventListener('keydown', (e) => {
     if (document.documentElement.classList.contains('in3d')) return; // в 3D свои клавиши

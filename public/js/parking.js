@@ -30,9 +30,11 @@ function renderFacts() {
   $('facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
 
-// ---------- 2D-схема в стиле пергамента ----------
+// ---------- 2D-схема: цвета из темы сайта (--park-*) ----------
+const FONT = '"Manrope", "Segoe UI", system-ui, sans-serif';
 function drawPlan() {
   if (!P) return;
+  const C = window.UITheme.tokens('--park-');
   const canvas = $('plan2d');
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
@@ -42,93 +44,105 @@ function drawPlan() {
   canvas.height = Math.round(H * dpr);
   const g = canvas.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const pad = 22;
+  const pad = 26;
   const s = Math.min((W - pad * 2) / P.width, (H - pad * 2) / P.length);
   const ox = (W - P.width * s) / 2;
   const oy = (H - P.length * s) / 2;
   const R = (r) => [ox + r.x * s, oy + r.y * s, r.w * s, r.l * s];
 
-  g.fillStyle = '#f7f0e1';
+  g.fillStyle = C.bg;
   g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#b4863a';
-  g.lineWidth = 3;
-  g.strokeRect(4, 4, W - 8, H - 8);
-
-  g.fillStyle = '#e8e2d4';
+  g.fillStyle = C.floor;
   g.fillRect(ox, oy, P.width * s, P.length * s);
-  g.fillStyle = '#d9d2c1';
+  g.fillStyle = C.aisle;
   g.fillRect(ox, oy + P.rowDepth * s, P.width * s, P.aisle * s);
+  // направляющая линия посреди проезда
+  g.strokeStyle = C.highlight;
+  g.lineWidth = 2;
+  g.setLineDash([10, 8]);
+  g.beginPath();
+  g.moveTo(ox, oy + (P.rowDepth + P.aisle / 2) * s);
+  g.lineTo(ox + P.width * s, oy + (P.rowDepth + P.aisle / 2) * s);
+  g.stroke();
+  g.setLineDash([]);
 
   // места и номера
-  g.strokeStyle = '#8c8577';
+  g.strokeStyle = C.line;
   g.lineWidth = 1;
-  g.fillStyle = '#6b6258';
-  g.font = `${Math.max(7, Math.min(11, P.spotWidth * s * 0.42))}px Georgia, serif`;
+  g.font = `600 ${Math.max(7, Math.min(11, P.spotWidth * s * 0.42))}px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const sp of P.spots) {
     const [x, y, w, h] = R(sp);
-    g.strokeRect(x, y, w, h);
+    g.strokeRect(x + 0.5, y + 0.5, w, h);
+    g.fillStyle = C.num;
     if (w > 11) g.fillText(sp.n, x + w / 2, sp.row === 'A' ? y + h - 7 : y + 8);
+    if (sp.ev) { // зарядка для электромобиля
+      g.fillStyle = C.ev;
+      g.beginPath();
+      g.arc(x + w / 2, sp.row === 'A' ? y + 6 : y + h - 6, Math.max(2, Math.min(4, w * 0.12)), 0, Math.PI * 2);
+      g.fill();
+    }
   }
   // машины
   for (const car of P.cars) {
     const [x, y, w, h] = R(car);
     g.fillStyle = car.color;
-    g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.beginPath();
+    g.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, Math.min(w, h) * 0.25);
+    g.fill();
   }
   // найденное место
   if (highlighted) {
     const [x, y, w, h] = R(highlighted);
-    g.fillStyle = 'rgba(255, 201, 77, 0.55)';
+    g.fillStyle = C.highlight;
     g.fillRect(x, y, w, h);
-    g.strokeStyle = '#b4863a';
-    g.lineWidth = 3;
+    g.strokeStyle = window.UITheme.tokens('--').accent;
+    g.lineWidth = 2.5;
     g.strokeRect(x, y, w, h);
-    g.fillStyle = '#3b2f27';
-    g.font = 'bold 13px Georgia, serif';
+    g.fillStyle = C.wall;
+    g.font = `800 13px ${FONT}`;
     g.fillText(highlighted.id, x + w / 2, y + h / 2);
   }
   // колонны
-  g.fillStyle = '#3b2f27';
+  g.fillStyle = C.column;
   for (const c of P.columns) g.fillRect(...R(c));
   // пандус и шлагбаум
   {
     const [x, y, w, h] = R(P.ramp);
     g.save();
     g.beginPath(); g.rect(x, y, w, h); g.clip();
-    g.strokeStyle = '#8c8577';
+    g.strokeStyle = C.line;
+    g.globalAlpha = 0.5;
     for (let i = -h; i < w; i += 7) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + h, y); g.stroke(); }
     g.restore();
-    g.strokeStyle = '#3b2f27';
-    g.lineWidth = 2;
+    g.strokeStyle = C.wall;
+    g.lineWidth = 1.5;
     g.strokeRect(x, y, w, h);
-    g.fillStyle = '#e5b92b';
+    g.fillStyle = C.barrier;
     g.fillRect(...R(P.barrier));
-    g.fillStyle = '#3b2f27';
-    g.font = 'italic 12px Georgia, serif';
-    g.fillText(t('exitLabel'), x + w / 2, y + h / 2);
+    g.fillStyle = C.wall;
+    g.font = `700 11px ${FONT}`;
+    g.fillText(t('exitLabel').toUpperCase(), x + w / 2, y + h / 2);
   }
   // лифтовой холл
   {
-    const lb = P.lobby;
-    const [x, y, w, h] = R(lb);
-    g.fillStyle = '#efe5cf';
+    const [x, y, w, h] = R(P.lobby);
+    g.fillStyle = C.lobby;
     g.fillRect(x, y, w, h);
-    g.fillStyle = '#3b2f27';
+    g.fillStyle = C.wall;
     for (const wl of P.lobbyWalls) g.fillRect(...R(wl));
-    g.fillStyle = '#3b2f27';
-    g.font = 'bold 12px Georgia, serif';
-    g.fillText(t('lifts'), x + w / 2, y + h / 2 + 6);
+    g.font = `800 11px ${FONT}`;
+    g.fillText(t('lifts').toUpperCase(), x + w / 2, y + h / 2 + 6);
   }
-  // стены
-  g.strokeStyle = '#3b2f27';
-  g.lineWidth = 4;
-  g.strokeRect(ox - 2, oy - 2, P.width * s + 4, P.length * s + 4);
-  g.fillStyle = '#b4863a';
-  g.font = '12px Georgia, serif';
+  // стены и размер
+  g.strokeStyle = C.wall;
+  g.lineWidth = 3;
+  g.strokeRect(ox - 1.5, oy - 1.5, P.width * s + 3, P.length * s + 3);
+  g.fillStyle = C.num;
+  g.font = `700 11px ${FONT}`;
   g.textBaseline = 'bottom';
-  g.fillText(`${fmt(P.width / 100)} ${t('m')}`, ox + (P.width * s) / 2, oy - 6);
+  g.fillText(`${fmt(P.width / 100)} ${t('m')}`, ox + (P.width * s) / 2, oy - 8);
 }
 
 // ---------- 3D-просмотр сверху ----------
@@ -147,7 +161,7 @@ function initPreview() {
     return false;
   }
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe7e0d2);
+  scene.background = new THREE.Color(window.UITheme.tokens('--')['scene-bg'] || '#070b11');
   applyEnvironment(renderer, scene, 0.4);
   camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
   controls = new OrbitControls(camera, canvas);
@@ -250,5 +264,10 @@ $('shuffleCars').addEventListener('click', async () => {
 $('spotInput').addEventListener('input', findSpot);
 $('enter3d').addEventListener('click', () => { if (P) enterWalk(); });
 document.addEventListener('langchange', () => { if (!P) return; renderFacts(); drawPlan(); });
+document.addEventListener('themechange', () => {
+  drawPlan();
+  if (scene) { scene.background = new THREE.Color(window.UITheme.tokens('--')['scene-bg']); render(); }
+});
+if (document.fonts) document.fonts.ready.then(drawPlan);
 window.__parking = { get data() { return P; } };
 main();
