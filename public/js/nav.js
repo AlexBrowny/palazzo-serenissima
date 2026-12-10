@@ -80,6 +80,12 @@
   window.pageToast = pageToast;
   document.addEventListener('qualitydowngraded', () => pageToast(t('qualityDowngraded')));
 
+  // Страница открыта файлом с диска: модули и API не работают, сайт нужно открыть через сервер проекта
+  if (location.protocol === 'file:') {
+    pageToast(t('loadError'));
+    document.getElementById('pageToast').classList.add('sticky');
+  }
+
   setLang(get());
   updateThemeBtn();
   document.addEventListener('langchange', updateThemeBtn);

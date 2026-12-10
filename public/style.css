@@ -749,7 +749,7 @@ html.in3d, html.in3d body { overflow: hidden; }
   pointer-events: none;
   transition: opacity var(--dur-2), transform var(--dur-2) var(--ease-out);
 }
-.pageToast.show { opacity: 1; transform: translate(-50%, 0); }
+.pageToast.show, .pageToast.sticky { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- Анимации ---------- */
 @keyframes rise {

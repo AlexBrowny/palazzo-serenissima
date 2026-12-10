@@ -1,6 +1,6 @@
 // Главная: 3D-фасад дома, список этажей и подбор по числу комнат.
-import { createFacade } from './building3d.js';
-import { fontsReady } from './three/common.js';
+// 3D подгружается динамически: если three.js недоступен (страница открыта не через сервер проекта,
+// нет WebGL), карточка дома и список этажей всё равно работают.
 
 const $ = (id) => document.getElementById(id);
 let building = null;
@@ -98,8 +98,9 @@ async function main() {
   $('floorRows').classList.add('reveal'); // строки появляются по очереди только при первом показе
   renderRows();
   setTimeout(() => $('floorRows').classList.remove('reveal'), 1500);
-  await fontsReady(); // вывески фасада рисуются шрифтами сайта
   try {
+    const [{ createFacade }, { fontsReady }] = await Promise.all([import('./building3d.js'), import('./three/common.js')]);
+    await fontsReady(); // вывески фасада рисуются шрифтами сайта
     facade = createFacade($('facade'), building, {
       onHover: showHover,
       // ширина плавающей панели слева (на узком экране панель под сценой — 0)
@@ -107,7 +108,8 @@ async function main() {
       onPick: (n) => { location.href = `/floor.html?f=${n}`; },
     });
   } catch (e) {
-    $('facade').parentElement.hidden = true; // нет WebGL: остаётся список этажей
+    console.error('3D-фасад не запустился:', e); // для диагностики: нет WebGL или не загрузился three.js
+    $('facade').parentElement.hidden = true; // остаётся карточка дома и список этажей
     document.querySelector('.homeLayout').classList.add('noGl');
   }
   window.__facade = facade;
