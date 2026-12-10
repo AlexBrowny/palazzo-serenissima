@@ -18,7 +18,7 @@ function renderFacts() {
   const byRooms = [1, 2, 3].map((r) => building.flats.filter((f) => f.rooms === r).length);
   const areas = building.flats.map((f) => f.area.total);
   const maxArea = Math.round(Math.max(...areas));
-  const stats = [[building.floorsCount, t('statFloors')], [building.flats.length, t('statFlats')], [maxArea, t('statMaxArea')]];
+  const stats = [[building.floorsCount, t('statFloors')], [building.flats.length, t('statFlats')]];
   $('heroStats').innerHTML = stats.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
   const facts = [
     [t('factByRooms'), byRooms.join(' / ')],

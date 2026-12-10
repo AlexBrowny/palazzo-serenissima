@@ -393,7 +393,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 }
 .hero .aptTitle { font-size: 30px; }
 .hero .wideBtn + .wideBtn { margin-top: 8px; }
-.heroStats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 14px; }
+.heroStats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 14px; }
 .heroStats div { padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-hover); }
 .heroStats b { display: block; font: 600 22px/1.1 var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
 .heroStats span { font-size: 11.5px; color: var(--text-muted); }
