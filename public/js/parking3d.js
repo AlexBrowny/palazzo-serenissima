@@ -402,22 +402,35 @@ export function buildParking(P, opts = {}) {
     }
   }
 
-  // зарядки для электромобилей у каждого четвёртого места (spot.ev): белый корпус с голубой полосой
+  // зарядки для электромобилей у каждого четвёртого места (spot.ev): белый корпус с голубой полосой.
+  // Ряд A стоит у северной стены — зарядка висит на ней; за рядом B стены нет (служебная полоса),
+  // поэтому там зарядка стоит на стойке от пола
   const evSpots = P.spots.filter((s) => s.ev);
   if (evSpots.length) {
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.46, 0.14), V.material('whiteComposite'), evSpots.length);
     const led = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.025, 0.02), V.material('led:cyan'), evSpots.length);
+    const freeStanding = evSpots.filter((s) => s.row !== 'A');
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.02, 0.1), V.material('blackMetal'), Math.max(1, freeStanding.length));
+    posts.count = freeStanding.length;
+    let pi = 0;
     evSpots.forEach((s, i) => {
-      const back = s.row === 'A' ? s.y * M + 0.08 : (s.y + s.l) * M - 0.08; // у стены за местом
-      d.position.set((s.x + s.w / 2) * M, 1.25, back);
+      const onWall = s.row === 'A';
+      const back = onWall ? s.y * M + 0.08 : (s.y + s.l) * M - 0.12;
+      const x = (s.x + s.w / 2) * M;
+      d.position.set(x, 1.25, back);
       d.rotation.set(0, 0, 0);
       d.updateMatrix();
       body.setMatrixAt(i, d.matrix);
-      d.position.set((s.x + s.w / 2) * M, 1.38, back + (s.row === 'A' ? 0.08 : -0.08));
+      d.position.set(x, 1.38, back + (onWall ? 0.08 : -0.08));
       d.updateMatrix();
       led.setMatrixAt(i, d.matrix);
+      if (!onWall) {
+        d.position.set(x, 0.51, back);
+        d.updateMatrix();
+        posts.setMatrixAt(pi++, d.matrix);
+      }
     });
-    group.add(body, led);
+    group.add(body, led, posts);
   }
 
   // машины

@@ -65,9 +65,10 @@ export function createFacade(canvas, building, hooks = {}) {
   let looping = false;
   let last = 0;
   const tasks = new Set(); // (dt) => true, пока задача ещё идёт
-  const render = () => {
+  // measure — кадр непрерывного цикла (идёт в замер FPS); рисование по запросу не считается
+  const render = (measure = false) => {
     queued = false;
-    if (canvas.clientWidth > 0) view.render(scene, camera);
+    if (canvas.clientWidth > 0) view.render(scene, camera, measure === true);
   };
   const requestRender = () => {
     if (queued || looping) return;
@@ -79,7 +80,7 @@ export function createFacade(canvas, building, hooks = {}) {
     last = now;
     for (const task of [...tasks]) if (!task(dt)) tasks.delete(task);
     if (controls.autoRotate) controls.update();
-    render();
+    render(true);
     if (tasks.size || controls.autoRotate) requestAnimationFrame(frame);
     else looping = false;
   }
@@ -99,6 +100,12 @@ export function createFacade(canvas, building, hooks = {}) {
     if (dayNight.set(mode)) animate((dt) => dayNight.update(dt));
     else requestRender();
   }
+  // время сменили в другом месте страницы (клавиша N в прогулке) — догоняем без повторного сохранения
+  document.addEventListener('scenetimechange', (e) => {
+    if (e.detail === dayNight.mode) return;
+    if (dayNight.set(e.detail, { save: false, animate: false })) animate((dt) => dayNight.update(dt));
+    else requestRender();
+  });
 
   // ---------- Подсветка этажа: светящаяся рамка, плавно переезжает ----------
   const bandGroup = new THREE.Group();

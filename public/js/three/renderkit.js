@@ -3,6 +3,8 @@
 // В режиме «Быстрее» — обычный рендер без свечения и теней, пиксели 1:1.
 // Использование: const view = createView(canvas, { bloom: 0.6, shadows: true });
 //   view.render(scene, camera); view.setSize(w, h); view.setBloom(0.8); view.renderer — сам WebGLRenderer.
+//   view.render(scene, camera, true) — кадр непрерывного цикла: только такие кадры идут в замер FPS
+//   (рисование по запросу на движение мыши показывает частоту событий, а не возможности видеокарты).
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -69,8 +71,8 @@ export function createView(canvas, opts = {}) {
   const view = {
     renderer,
     get quality() { return high() ? 'high' : 'fast'; },
-    render(scene, camera) {
-      monitor();
+    render(scene, camera, measure = false) {
+      if (measure) monitor();
       if (composer && high() && strength > 0) {
         renderPass.scene = scene;
         renderPass.camera = camera;

@@ -1,6 +1,6 @@
 // Страница парковки: схема уровня −1, 3D-просмотр сверху, прогулка по парковке, поиск места.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, M, disposeTree, applyEnvironment } from './three/common.js';
+import { THREE, M, disposeTree, applyEnvironment, fontsReady } from './three/common.js';
 import { createView } from './three/renderkit.js';
 import * as walker from './three/walker.js';
 import { buildParking } from './parking3d.js';
@@ -242,6 +242,7 @@ async function main() {
     return;
   }
   renderFacts();
+  await fontsReady(); // таблички «ЛИФТЫ» и «ВЫЕЗД» и номера мест — шрифтами сайта
   if (initPreview()) {
     carsGroup = buildParking(P, { interior: false });
     scene.add(carsGroup);

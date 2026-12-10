@@ -56,6 +56,18 @@ export const ready = fetch('/api/catalog')
     }));
   });
 
+// Шрифты сайта для надписей, которые рисуются на canvas-текстурах (таблички, табло, вывески).
+// Canvas сам шрифт не ждёт: без этого первая сборка сцены рисует надписи системным шрифтом.
+// Ждём не дольше ms, чтобы медленная сеть не задерживала 3D.
+export function fontsReady(ms = 1500) {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const load = Promise.all([
+    document.fonts.load('800 40px Manrope', 'P0123456789АБВ'),
+    document.fonts.load('700 34px Unbounded', '0123456789AURORA'),
+  ]).catch(() => null);
+  return Promise.race([load, new Promise((r) => setTimeout(r, ms))]);
+}
+
 export function newRenderer(target) {
   const r = new THREE.WebGLRenderer({ canvas: target, antialias: true });
   r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));

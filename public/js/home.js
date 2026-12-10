@@ -1,5 +1,6 @@
 // Главная: 3D-фасад дома, список этажей и подбор по числу комнат.
 import { createFacade } from './building3d.js';
+import { fontsReady } from './three/common.js';
 
 const $ = (id) => document.getElementById(id);
 let building = null;
@@ -97,6 +98,7 @@ async function main() {
   $('floorRows').classList.add('reveal'); // строки появляются по очереди только при первом показе
   renderRows();
   setTimeout(() => $('floorRows').classList.remove('reveal'), 1500);
+  await fontsReady(); // вывески фасада рисуются шрифтами сайта
   try {
     facade = createFacade($('facade'), building, {
       onHover: showHover,
@@ -143,6 +145,8 @@ $('qualityBtn').addEventListener('click', () => {
   renderTools();
 });
 document.addEventListener('qualitychange', renderTools);
+// после того как сцена сама переключится (её обработчик срабатывает позже этого)
+document.addEventListener('scenetimechange', () => setTimeout(renderTools, 0));
 
 document.querySelectorAll('[data-rooms]').forEach((b) =>
   b.addEventListener('click', () => {

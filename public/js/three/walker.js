@@ -335,7 +335,7 @@ function frame(now) {
 
   run.camera.position.set(run.pos.x * M, (run.base + run.eye) * M, run.pos.y * M);
   run.camera.rotation.set(run.pitch, run.yaw, 0);
-  walkView.render(run.scene, run.camera);
+  walkView.render(run.scene, run.camera, true);
   run.raf = requestAnimationFrame(frame);
 }
 

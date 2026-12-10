@@ -1,7 +1,7 @@
 // Тур по дому: единый мир от подземного паркинга до крыши. Можно зайти в квартиру, открыть двери,
 // переставить мебель, спуститься и подняться на лифте или по лестнице, выйти на крышу.
 // Координаты везде — на плане этажа (см); у каждого уровня n высота пола (n − 1) · 3,3 м.
-import { THREE, disposeTree } from './three/common.js';
+import { THREE, disposeTree, fontsReady } from './three/common.js';
 import { createDayNight } from './three/daynight.js';
 import * as walker from './three/walker.js';
 import { buildEnvironment, buildFacade, arcadeOpenings } from './world3d.js';
@@ -54,7 +54,7 @@ export async function startTour(opts = {}) {
   touring = true;
   const say = (text, ms) => walker.toast(text, ms);
   try {
-    const building = await json('/api/building');
+    const [building] = await Promise.all([json('/api/building'), fontsReady()]); // таблички и табло — шрифтами сайта
     const ceiling = building.ceiling;
     const parking = opts.parking || await json(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`);
     // Данные жилых этажей (планировки и мебель) грузятся с сервера и кэшируются; data — когда готово
@@ -65,6 +65,8 @@ export async function startTour(opts = {}) {
       if (!e) {
         e = { data: null, p: null };
         e.p = json(`/api/floors/${n}?items=1`).then((d) => { e.data = d; return d; });
+        // неудачный запрос не кэшируем: следующая попытка (лифт, лестница) пойдёт заново
+        e.p.catch(() => { if (floors.get(n) === e) floors.delete(n); });
         floors.set(n, e);
       }
       return e.p;
@@ -197,7 +199,8 @@ export async function startTour(opts = {}) {
       try {
         // 1. двери закрываются, следующий этаж грузится заранее
         lvl.setLiftDoor(false);
-        const loading = loadFloor(target);
+        // ошибку загрузки ловим сразу: тур могут закрыть раньше, чем мы дойдём до await
+        const loading = loadFloor(target).then(() => true, () => false);
         await sleep(DOOR_MS);
         if (!alive()) return;
         // 2. табло отсчитывает этажи (на длинной поездке быстрее, всего не больше ~1,6 с)
@@ -211,7 +214,7 @@ export async function startTour(opts = {}) {
         // 3. короткое затемнение: новый уровень, двери ещё закрыты
         await walker.fade(true, 260);
         if (!alive()) return;
-        await loading;
+        if (!(await loading)) throw new Error('floor ' + target);
         if (!alive()) return;
         applyLevel(target, false);
         walker.replaceScene(root, lvl.obstacles);
