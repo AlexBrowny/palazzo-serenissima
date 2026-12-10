@@ -11,22 +11,6 @@ function flatsOn(n) {
   return building.flats.filter((f) => f.floor === n);
 }
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// Счётчик: число плавно растёт от 0 до значения (только при первом показе)
-function countUp(el, value, ms = 1300) {
-  if (reducedMotion()) { el.textContent = value; return; }
-  const t0 = performance.now();
-  const step = (now) => {
-    const p = Math.min(1, (now - t0) / ms);
-    const eased = 1 - Math.pow(1 - p, 4);
-    el.textContent = Math.round(value * eased);
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
-let statsShown = false;
 function renderFacts() {
   const lang = window.UILang.get();
   $('heroName').textContent = building.name[lang] || building.name.ru;
@@ -35,11 +19,7 @@ function renderFacts() {
   const areas = building.flats.map((f) => f.area.total);
   const maxArea = Math.round(Math.max(...areas));
   const stats = [[building.floorsCount, t('statFloors')], [building.flats.length, t('statFlats')], [maxArea, t('statMaxArea')]];
-  $('heroStats').innerHTML = stats.map(([v, k]) => `<div><b data-value="${v}">${statsShown ? v : 0}</b><span>${k}</span></div>`).join('');
-  if (!statsShown) {
-    statsShown = true;
-    $('heroStats').querySelectorAll('b').forEach((b, i) => setTimeout(() => countUp(b, Number(b.dataset.value)), 350 + i * 120));
-  }
+  $('heroStats').innerHTML = stats.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
   const facts = [
     [t('factByRooms'), byRooms.join(' / ')],
     [t('factAreas'), `${Math.round(Math.min(...areas))}–${maxArea} ${t('m2')}`],
@@ -64,7 +44,6 @@ function renderRows() {
     a.querySelector('.nm').textContent = n === 1 ? t('lobbyTitle') : t('floorN', { n });
     a.querySelector('.cnt').textContent = n === 1 ? '' : filter ? `${matching} / ${flats.length}` : flats.length;
     if (filter && n > 1 && matching === 0) li.classList.add('dim');
-    li.style.setProperty('--i', building.floorsCount - n);
     a.addEventListener('mouseenter', () => facade && facade.highlightFloor(n));
     a.addEventListener('mouseleave', () => facade && facade.highlightFloor(null));
     li.appendChild(a);
@@ -95,9 +74,7 @@ async function main() {
     return;
   }
   renderFacts();
-  $('floorRows').classList.add('reveal'); // строки появляются по очереди только при первом показе
   renderRows();
-  setTimeout(() => $('floorRows').classList.remove('reveal'), 1500);
   try {
     const [{ createFacade }, { fontsReady }] = await Promise.all([import('./building3d.js'), import('./three/common.js')]);
     await fontsReady(); // вывески фасада рисуются шрифтами сайта

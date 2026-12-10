@@ -66,8 +66,6 @@ a { color: var(--accent); }
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-s), inset 0 1px 0 rgba(255, 255, 255, .04);
-  view-transition-name: topbar;
-  animation: dropIn var(--dur-3) var(--ease-out) both;
 }
 .top .brand {
   display: flex;
@@ -496,7 +494,6 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
   outline: 1px solid var(--border);
   transition: opacity var(--dur-2), box-shadow var(--dur-2), transform var(--dur-2) var(--ease-out);
 }
-.floorPlan.reveal .fpFlat { animation: flatIn var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms + 120ms); }
 .fpFlat canvas { display: block; width: 100%; height: 100%; }
 .fpFlat:hover { z-index: 2; box-shadow: 0 0 0 2px var(--accent), 0 0 32px -4px var(--accent-glow); transform: translateY(-2px); }
 .fpFlat.dim { opacity: .18; }
@@ -521,10 +518,6 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .fpLabel i { display: block; font-style: normal; font-size: clamp(9px, .9vw, 12px); color: var(--text-muted); }
 .fpFlat.sold .fpLabel i { color: var(--danger); }
 .lobbyCard { max-width: 560px; align-self: center; margin-top: 8vh; }
-@keyframes flatIn {
-  from { opacity: 0; transform: translateY(10px) scale(.96); }
-  to { opacity: 1; transform: none; }
-}
 
 /* ---------- Страница квартиры ---------- */
 .pager { display: flex; justify-content: space-between; gap: 8px; }
@@ -639,7 +632,6 @@ html.in3d, html.in3d body { overflow: hidden; }
   border-radius: var(--radius-l);
   padding: 22px 24px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05);
-  animation: rise var(--dur-3) var(--ease-out) both;
 }
 .hudCard h2 { margin: 0 0 10px; font: 600 20px/1.2 var(--font-display); }
 .hudCard p { margin: 0 0 12px; font-size: 14px; color: #c3cfdd; }
@@ -692,7 +684,6 @@ html.in3d, html.in3d body { overflow: hidden; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px 16px;
-  animation: slideInRight var(--dur-3) var(--ease-out) both;
 }
 .panel3d h3 { margin: 0 0 6px; font: 600 15px/1.2 var(--font-display); }
 .panel3d p { margin: 4px 0 10px; font-size: 12px; color: var(--text-muted); }
@@ -751,36 +742,17 @@ html.in3d, html.in3d body { overflow: hidden; }
 }
 .pageToast.show, .pageToast.sticky { opacity: 1; transform: translate(-50%, 0); }
 
-/* ---------- Анимации ---------- */
-@keyframes rise {
-  from { opacity: 0; transform: translateY(16px) scale(.985); filter: blur(4px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-@keyframes dropIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
-@keyframes slideInRight { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+/* ---------- Анимации ----------
+   Анимаций появления нет: шапка, карточки, списки и сцена видны сразу. Остались только отклики
+   на действия (наведение, ошибка в сообщении, подсказки) и фоновое сияние. */
 @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
-
-/* карточки панели появляются по очереди (--i ставит nav.js) */
-.panel > .card { animation: rise var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms + 80ms); }
-.stage > * { animation: pop var(--dur-3) var(--ease-out) both; animation-delay: 160ms; }
-.homeLayout .stage, .homeLayout .stage > * { animation: none; }
-.floorRows.reveal li { animation: rise var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 22ms + 200ms); }
 
 /* плавная смена темы */
 html.themeSwitching, html.themeSwitching *, html.themeSwitching *::before, html.themeSwitching *::after {
   transition: background-color .4s var(--ease-out), color .4s var(--ease-out), border-color .4s var(--ease-out), box-shadow .4s var(--ease-out) !important;
 }
-
-/* переходы между страницами (Chromium 126+, Safari 18.2+; в остальных — обычная загрузка) */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root) { animation: vtOut .22s var(--ease-in-out) both; }
-  ::view-transition-new(root) { animation: vtIn .38s var(--ease-out) both; }
-}
-@keyframes vtOut { to { opacity: 0; transform: scale(.985); filter: blur(3px); } }
-@keyframes vtIn { from { opacity: 0; transform: scale(1.012); filter: blur(3px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

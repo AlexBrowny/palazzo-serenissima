@@ -1,6 +1,6 @@
 // Обзорный 3D-вид дома Aurora Residence: орбитальная камера, подсветка этажа под курсором,
-// выбор квартир по числу комнат «волной» по этажам, день и ночь, медленное вращение в простое
-// и кинематографичное вступление при первом визите (дом «собирается» по этажам, камера облетает его).
+// выбор квартир по числу комнат «волной» по этажам, день и ночь, медленное вращение в простое.
+// Дом показывается сразу, без вступления.
 // Мир и фасад строятся в world3d.js. Рисует по запросу; цикл кадров крутится, только пока что-то движется.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { THREE, applyEnvironment } from './three/common.js';
@@ -8,11 +8,8 @@ import { createView } from './three/renderkit.js';
 import { createDayNight } from './three/daynight.js';
 import { buildEnvironment, buildFacade, WINDOW_COLORS } from './world3d.js';
 
-const INTRO_KEY = 'intro-seen';
 const IDLE_MS = 6000; // через сколько без действий дом начинает медленно вращаться
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
 export function createFacade(canvas, building, hooks = {}) {
   const P = building.plate;
@@ -141,7 +138,6 @@ export function createFacade(canvas, building, hooks = {}) {
   }
 
   // ---------- Наведение и выбор этажа ----------
-  let intro = null;
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   function floorAt(ev) {
@@ -157,7 +153,7 @@ export function createFacade(canvas, building, hooks = {}) {
   let hovered = null;
   let down = null;
   canvas.addEventListener('pointermove', (ev) => {
-    if (ev.buttons || intro) return;
+    if (ev.buttons) return;
     const n = floorAt(ev);
     if (n !== hovered) {
       hovered = n;
@@ -175,7 +171,7 @@ export function createFacade(canvas, building, hooks = {}) {
     if (!down) return;
     const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
     down = null;
-    if (moved > 5 || intro) return;
+    if (moved > 5) return;
     const n = floorAt(ev);
     if (n && hooks.onPick) hooks.onPick(n);
   });
@@ -246,82 +242,12 @@ export function createFacade(canvas, building, hooks = {}) {
   const inTour = () => document.documentElement.classList.contains('in3d');
   setInterval(() => {
     if (inTour()) { controls.autoRotate = false; return; } // под прогулкой дом не крутим
-    if (reduced() || intro || document.hidden || !visible || controls.autoRotate) return;
+    if (reduced() || document.hidden || !visible || controls.autoRotate) return;
     if (performance.now() - lastInput > IDLE_MS) {
       controls.autoRotate = true;
       animate(() => controls.autoRotate && !document.hidden && visible && !inTour());
     }
   }, 1000);
-
-  // ---------- Вступление ----------
-  // Первый визит: плоскость отсечения поднимается с земли до крыши — дом и город «растут»,
-  // голубое кольцо-сканер идёт по этажам, камера облетает дом. Клик, колесо или клавиша — пропустить.
-  // Дальше — короткий налёт камеры примерно за секунду.
-  const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), TOP + 50);
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1, 0.05, 8, 96),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x22d3ee).multiplyScalar(3), toneMapped: false })
-  );
-  ring.rotation.x = Math.PI / 2;
-  ring.scale.set(W * 0.74, D * 1.6, 1);
-  ring.position.set(cx, 0, cz);
-  ring.visible = false;
-  scene.add(ring);
-
-  function endIntro() {
-    if (!intro) return;
-    const wasFull = intro.full;
-    intro = null;
-    if (wasFull) renderer.clippingPlanes = [];
-    ring.visible = false;
-    fitCamera();
-    try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) { /* покажем ещё раз */ }
-    requestRender();
-  }
-  function startIntro(full) {
-    const final = fitPose();
-    const offset = final.pos.clone().sub(final.target);
-    const from = full
-      ? final.target.clone().add(new THREE.Vector3(final.dist * 0.95, final.dist * 0.12, -final.dist * 0.45))
-      : final.target.clone().add(offset.multiplyScalar(1.35));
-    const dur = full ? 4.2 : 1.1;
-    const a0 = Math.atan2(from.z - final.target.z, from.x - final.target.x);
-    let a1 = Math.atan2(final.pos.z - final.target.z, final.pos.x - final.target.x);
-    if (full && a1 < a0) a1 += Math.PI * 2;
-    const r0 = Math.hypot(from.x - final.target.x, from.z - final.target.z);
-    const r1 = Math.hypot(final.pos.x - final.target.x, final.pos.z - final.target.z);
-    let t = 0;
-    intro = { full };
-    if (full) {
-      clip.constant = 0.02;
-      renderer.clippingPlanes = [clip];
-      ring.visible = true;
-    }
-    controls.target.copy(final.target);
-    camera.position.copy(from);
-    camera.lookAt(final.target);
-    animate((dt) => {
-      if (!intro) return false;
-      t = Math.min(1, t + dt / dur);
-      const k = full ? easeInOut(t) : easeOut(t);
-      const a = a0 + (a1 - a0) * k;
-      const r = r0 + (r1 - r0) * k;
-      camera.position.set(final.target.x + Math.cos(a) * r, from.y + (final.pos.y - from.y) * k, final.target.z + Math.sin(a) * r);
-      camera.lookAt(final.target);
-      if (full) {
-        const grow = easeOut(Math.min(1, t / 0.8));
-        clip.constant = 0.02 + grow * (TOP + 14);
-        ring.position.y = Math.min(TOP + 0.6, clip.constant);
-        ring.visible = grow < 0.999;
-      }
-      if (t >= 1) { endIntro(); return false; }
-      return true;
-    });
-  }
-  const skip = () => { if (intro && intro.full) endIntro(); };
-  canvas.addEventListener('pointerdown', skip);
-  canvas.addEventListener('wheel', skip, { passive: true });
-  window.addEventListener('keydown', skip);
 
   function resize() {
     const w = canvas.clientWidth;
@@ -338,19 +264,14 @@ export function createFacade(canvas, building, hooks = {}) {
       freeAspect = w / h;
     }
     camera.updateProjectionMatrix();
-    if (!userMoved && !intro) fitCamera();
+    if (!userMoved) fitCamera();
     requestRender();
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  let seen = false;
-  try { seen = localStorage.getItem(INTRO_KEY) === '1'; } catch (e) { seen = true; }
-  if (!reduced()) startIntro(!seen);
-
   return {
     setFilter, highlightFloor, render: requestRender, renderer, view, scene, camera, controls, TOP,
-    setTime, get time() { return dayNight.mode; }, skipIntro: skip,
-    get introPlaying() { return !!intro; },
+    setTime, get time() { return dayNight.mode; },
   };
 }

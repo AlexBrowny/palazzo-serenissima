@@ -84,21 +84,11 @@ function renderCard() {
 }
 
 // ---------- 2D-схема ----------
-// Первый показ — с анимацией прорисовки, дальше (смена мебели, размера, темы) — сразу целиком
-let planShown = false;
 function drawPlan() {
   if (!data) return;
-  const canvas2d = $('plan2d');
-  const draw = (progress) => window.drawApartmentPlan(canvas2d, { layout: data.layout, items: data.items }, {
-    furniture: furnished, northDown: data.flat.side === 'N', progress,
+  window.drawApartmentPlan($('plan2d'), { layout: data.layout, items: data.items }, {
+    furniture: furnished, northDown: data.flat.side === 'N',
   });
-  if (!planShown && canvas2d.clientWidth > 0) {
-    planShown = true;
-    window.PlanAnim.run(canvas2d, draw, 1300, 250);
-    return;
-  }
-  if (window.PlanAnim.running(canvas2d)) return; // анимация сама дорисует до конца
-  draw(1);
 }
 
 // ---------- 3D в разрезе ----------

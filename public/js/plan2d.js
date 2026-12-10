@@ -1,7 +1,6 @@
 // 2D-схема квартиры на Canvas в стиле хайтек: инженерная сетка, панорамные окна, размерные линии,
 // подписи комнат и площадей, двери, мебель. Цвета берутся из темы сайта (UITheme.tokens('--plan-')).
-// Анимация прорисовки: opts.progress от 0 до 1 — сканирующая линия проявляет стены,
-// затем проёмы, мебель и подписи. PlanAnim.run запускает такую анимацию.
+// opts.progress (0…1, по умолчанию 1) рисует схему частично: сканирующая линия, проёмы, мебель, подписи.
 // Классический скрипт: нужны i18n.js (функция t), geometry.js и theme.js.
 (function () {
   'use strict';
@@ -351,31 +350,5 @@
     ctx.globalAlpha = 1;
   }
 
-  // Анимация прорисовки: draw(progress) вызывается каждый кадр. Новая анимация на том же
-  // canvas отменяет предыдущую; stop(canvas) — сразу конечный вид не рисует, только отменяет.
-  const runs = new WeakMap();
-  const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const PlanAnim = {
-    run(canvas, draw, ms = 1100, delay = 0) {
-      const id = {};
-      runs.set(canvas, id);
-      if (reduced()) { draw(1); return; }
-      draw(0);
-      let t0 = null;
-      const step = (now) => {
-        if (runs.get(canvas) !== id) return;
-        if (t0 === null) t0 = now + delay;
-        const pr = clamp01((now - t0) / ms);
-        draw(pr);
-        if (pr < 1) requestAnimationFrame(step);
-        else runs.delete(canvas);
-      };
-      requestAnimationFrame(step);
-    },
-    stop(canvas) { runs.delete(canvas); },
-    running(canvas) { return runs.has(canvas); },
-  };
-
   window.drawApartmentPlan = drawApartmentPlan;
-  window.PlanAnim = PlanAnim;
 })();

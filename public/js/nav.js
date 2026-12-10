@@ -57,9 +57,6 @@
     document.getElementById('themeBtn').addEventListener('click', () => window.UITheme && window.UITheme.toggle());
   }
 
-  // порядковый номер карточек панели — для появления по очереди (CSS: animation-delay от --i)
-  document.querySelectorAll('.panel > .card').forEach((card, i) => card.style.setProperty('--i', i));
-
   // Уведомление на странице (например, качество 3D снижено автоматически)
   function pageToast(text) {
     let el = document.getElementById('pageToast');
