@@ -12,7 +12,10 @@ const APARTMENTS = path.join(__dirname, 'apartments.json');
 
 app.use(express.static(path.join(__dirname, 'public')));
 // Three.js из локального node_modules: без CDN и интернета
-app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
+// Адрес с номером версии: браузер не возьмёт из кэша чужой three.js с тем же путём
+// (например, от другого проекта на этом же localhost:3000). Страницы ссылаются на него в importmap.
+const THREE_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', 'three', 'package.json'), 'utf8')).version;
+app.use(`/vendor/three-${THREE_VERSION}`, express.static(path.join(__dirname, 'node_modules', 'three')));
 
 // Дом и парковка считаются один раз при старте: планировки зависят только от building.json
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'building.json'), 'utf8'));

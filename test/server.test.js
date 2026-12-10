@@ -132,3 +132,16 @@ test('/api/parking?variant=: машины меняются, парковка с�
   assert.ok(a.cars.every((c) => c.name && c.kind && c.height));
   assert.equal(a.origin.y + a.lobby.y + a.lobby.l, 1100);
 });
+
+test('three.js: адрес в importmap страниц совпадает с установленной версией и отдаётся сервером', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'three', 'package.json'), 'utf8')).version;
+  for (const page of ['index', 'floor', 'apartment', 'parking', 'planner']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', page + '.html'), 'utf8');
+    assert.ok(html.includes(`"/vendor/three-${version}/build/three.module.js"`), `${page}.html: importmap не на three ${version}`);
+  }
+  const res = await fetch(`${base}/vendor/three-${version}/build/three.module.js`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /javascript/);
+});
