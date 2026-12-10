@@ -103,7 +103,7 @@ let userMoved = false;
 
 function initPreview() {
   try {
-    view = createView(canvas, { bloom: 0.35, onChange: () => render() });
+    view = createView(canvas, { bloom: 0.15, onChange: () => render() });
     renderer = view.renderer;
   } catch (e) {
     canvas.parentElement.hidden = true;

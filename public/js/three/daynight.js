@@ -14,7 +14,8 @@ const mixHex = (a, b, t, out) => out.set(a).lerp(tmp.set(b), t);
 const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // hemiScale — доля общего света (в туре почти всё освещают лампы комнат, поэтому меньше)
-export function createDayNight({ scene, hemi, sun, view, onApply, hemiScale = 1 }) {
+// bloomScale — доля свечения (в помещениях тура меньше: иначе блики от каждой светодиодной ленты)
+export function createDayNight({ scene, hemi, sun, view, onApply, hemiScale = 1, bloomScale = 1 }) {
   // отражения окружения (RoomEnvironment) ночью почти гаснут, иначе город светится сам собой
   const envDay = scene && scene.environment ? scene.environmentIntensity : 0;
   let value = getTime() === 'night' ? 1 : 0;
@@ -45,7 +46,7 @@ export function createDayNight({ scene, hemi, sun, view, onApply, hemiScale = 1 
       sun.intensity = lerp(D.sunI, N.sunI, t);
     }
     setWorldNight(t);
-    if (view) view.setBloom(lerp(D.bloom, N.bloom, t));
+    if (view) view.setBloom(lerp(D.bloom, N.bloom, t) * bloomScale);
     if (onApply) onApply(t);
   }
 

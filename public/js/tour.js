@@ -391,7 +391,7 @@ export async function startTour(opts = {}) {
       build: async () => root,
     });
     // теперь у прогулки есть вид со свечением: день и ночь управляют и силой bloom
-    dayNight = createDayNight({ scene: root, hemi, view: walker.getView(), hemiScale: 0.45 });
+    dayNight = createDayNight({ scene: root, hemi, view: walker.getView(), hemiScale: 0.45, bloomScale: 0.5 });
     const panel = walker.panelElement();
     if (panel) {
       panel.onclick = (e) => {

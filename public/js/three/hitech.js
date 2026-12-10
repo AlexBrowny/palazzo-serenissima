@@ -188,26 +188,26 @@ const std = (o) => new THREE.MeshStandardMaterial(o);
 
 // Ключи материалов: отделка, металлы, стекло и светодиоды
 const MATERIALS = {
-  porcelain: () => std({ map: texture('porcelain'), roughness: 0.32, metalness: 0.0 }),
-  oak: () => std({ map: texture('oak'), roughness: 0.55 }),
-  graphiteStone: () => std({ map: texture('graphite'), roughness: 0.22, metalness: 0.1 }),
-  graphitePanel: () => std({ color: 0x232a33, roughness: 0.38, metalness: 0.55 }),
-  facadePanel: () => std({ color: 0x2a323c, roughness: 0.38, metalness: 0.55 }), // наружная обшивка стен
-  slats: () => std({ map: texture('slats'), roughness: 0.6 }),
+  porcelain: () => std({ map: texture('porcelain'), roughness: 0.68, metalness: 0.0 }),
+  oak: () => std({ map: texture('oak'), roughness: 0.72 }),
+  graphiteStone: () => std({ map: texture('graphite'), roughness: 0.62, metalness: 0.0 }),
+  graphitePanel: () => std({ color: 0x232a33, roughness: 0.8, metalness: 0.1 }),
+  facadePanel: () => std({ color: 0x2a323c, roughness: 0.6, metalness: 0.35 }), // наружная обшивка стен
+  slats: () => std({ map: texture('slats'), roughness: 0.85 }),
   paver: () => std({ map: texture('paver'), roughness: 0.92 }),
   concrete: () => std({ map: texture('concrete'), roughness: 0.95 }),
-  whiteComposite: () => std({ color: 0xeef0f2, roughness: 0.42 }),
+  whiteComposite: () => std({ color: 0xeef0f2, roughness: 0.75 }),
   ceilingWhite: () => std({ color: 0xf5f6f7, roughness: 0.95 }),
-  brushedSteel: () => std({ color: 0x9ea6ae, roughness: 0.3, metalness: 0.9 }),
-  blackMetal: () => std({ color: 0x15181c, roughness: 0.45, metalness: 0.7 }),
-  aluminium: () => std({ color: 0x3a434e, roughness: 0.35, metalness: 0.85 }),
+  brushedSteel: () => std({ color: 0x9ea6ae, roughness: 0.5, metalness: 0.8 }),
+  blackMetal: () => std({ color: 0x15181c, roughness: 0.6, metalness: 0.5 }),
+  aluminium: () => std({ color: 0x3a434e, roughness: 0.5, metalness: 0.7 }),
   glass: () => std({
     color: 0xa9d8e6, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide,
   }),
   // светодиодные линии: яркое свечение, которое подхватывает bloom
-  'led:cyan': () => std({ color: 0x0b1a1f, emissive: 0x22d3ee, emissiveIntensity: 3.2, roughness: 0.4 }),
-  'led:warm': () => std({ color: 0x1a1712, emissive: 0xffe6c4, emissiveIntensity: 2.6, roughness: 0.4 }),
-  'led:white': () => std({ color: 0x15171a, emissive: 0xf2f7ff, emissiveIntensity: 2.4, roughness: 0.4 }),
+  'led:cyan': () => std({ color: 0x0b1a1f, emissive: 0x22d3ee, emissiveIntensity: 1.8, roughness: 0.4 }),
+  'led:warm': () => std({ color: 0x1a1712, emissive: 0xffe6c4, emissiveIntensity: 1.4, roughness: 0.4 }),
+  'led:white': () => std({ color: 0x15171a, emissive: 0xf2f7ff, emissiveIntensity: 1.5, roughness: 0.4 }),
 };
 
 export function material(key) {

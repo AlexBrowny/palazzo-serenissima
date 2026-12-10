@@ -188,7 +188,7 @@ function residential(n, ctx, level) {
   }
   lamps.count = 9;
   group.add(lamps);
-  for (const x of [6, 17, 28, 39, 47]) group.add(sensorLight(x, H - 0.4, ((cy0 + cy1) / 2) * M, 11));
+  for (const x of [6, 17, 28, 39, 47]) group.add(sensorLight(x, H - 0.4, ((cy0 + cy1) / 2) * M, 7));
 
   // торцы коридора с окном и закрытая «глухая» часть фасада у ядра
   const capOps = [V.openingGeometry({ kind: 'window', w: 120 }, 100)];

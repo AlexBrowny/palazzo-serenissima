@@ -172,7 +172,7 @@ export function buildApartment(data, opts = {}) {
         .map((o) => V.openingGeometry(o, o.c - from));
       addSlab(edge, from, to, inner0, edge.t - skin, wallMats.get(room.id), ops, room, roomAbove ? 1 : -1);
       // снаружи: со стороны коридора — тёмные рейки, на фасаде — графитовая панель
-      if (!cutaway) addSlab(edge, from, to, outer0, skin, V.material(edge.side === 'E' ? 'slats' : 'wall:rosa'), ops, null, 1);
+      if (!cutaway) addSlab(edge, from, to, outer0, skin, V.material(edge.side === 'E' ? 'slats' : 'facadePanel'), ops, null, 1);
       addFrames(edge, from, ops);
     }
   }

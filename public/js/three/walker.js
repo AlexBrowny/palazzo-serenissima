@@ -187,7 +187,7 @@ export async function enter(opts) {
   let scene;
   try {
     if (!walkView) {
-      walkView = createView(e.canvas, { bloom: 0.45 });
+      walkView = createView(e.canvas, { bloom: 0.2 });
       walkRenderer = walkView.renderer;
     }
     scene = await opts.build();

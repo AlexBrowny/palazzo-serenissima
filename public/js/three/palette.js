@@ -9,7 +9,7 @@ export const PALETTE = {
     fog: 0xdae3eb, fogNear: 260, fogFar: 760,
     hemiSky: 0xf3f7ff, hemiGround: 0xb8bfc6, hemi: 1.3,
     sun: 0xfff2df, sunI: 2.7,
-    bloom: 0.25,
+    bloom: 0.12,
   },
   night: {
     skyTop: 0x01030a, skyHorizon: 0x10243a, skyBottom: 0x05080d,
@@ -17,7 +17,7 @@ export const PALETTE = {
     hemiSky: 0x2c4366, hemiGround: 0x080b10, hemi: 0.42,
     sun: 0x9db6dc, sunI: 0.3,
     envK: 0.15, // доля отражений окружения ночью
-    bloom: 0.7,
+    bloom: 0.45,
   },
 };
 

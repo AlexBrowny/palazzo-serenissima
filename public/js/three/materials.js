@@ -460,7 +460,7 @@ export function fm(key) {
     case 'steel': m = new THREE.MeshStandardMaterial({ map: brushed(), roughness: 0.4, metalness: 0.85 }); break;
     case 'chrome': m = new THREE.MeshStandardMaterial({ color: 0xe6eaed, roughness: 0.08, metalness: 1 }); break;
     case 'brass': m = new THREE.MeshStandardMaterial({ color: 0xc19a46, roughness: 0.28, metalness: 0.9 }); break;
-    case 'ceramic': m = new THREE.MeshStandardMaterial({ color: 0xf8f7f3, roughness: 0.1, metalness: 0.0 }); break;
+    case 'ceramic': m = new THREE.MeshStandardMaterial({ color: 0xf8f7f3, roughness: 0.3, metalness: 0.0 }); break;
     case 'stone': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.22, metalness: 0.05 }); break;
     case 'glass': m = new THREE.MeshStandardMaterial({ color: 0xcfe6ee, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.28, depthWrite: false }); break;
     case 'mirror': m = new THREE.MeshStandardMaterial({ color: 0xdfe8ec, roughness: 0.02, metalness: 1 }); break;
@@ -469,7 +469,7 @@ export function fm(key) {
     case 'soil': m = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }); break;
     case 'shade': m = new THREE.MeshStandardMaterial({ color: 0xfff1d4, emissive: 0xffd9a0, emissiveIntensity: 0.7, roughness: 0.9, side: THREE.DoubleSide }); break;
     case 'plain': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.7 }); break;
-    case 'gloss': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.18, metalness: 0.1 }); break;
+    case 'gloss': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.4, metalness: 0.05 }); break;
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.25, metalness: 0.3 }); break;
     case 'doorLeaf': m = new THREE.MeshStandardMaterial({ map: tileTex('doorFlush'), roughness: 0.4 }); break;
     case 'doorDark': m = new THREE.MeshStandardMaterial({ map: tileTex('doorFlushDark'), roughness: 0.35, metalness: 0.2 }); break;
@@ -479,7 +479,7 @@ export function fm(key) {
     case 'curtain': m = new THREE.MeshStandardMaterial({ map: curtainTex(arg), roughness: 0.95, side: THREE.DoubleSide }); break;
     case 'sheer': m = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 1, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }); break;
     case 'canvas': m = new THREE.MeshStandardMaterial({ map: paintingTex(arg), roughness: 0.8 }); break;
-    case 'tile': m = new THREE.MeshStandardMaterial({ map: tileTex(arg), roughness: arg.startsWith('floor') || arg === 'checker' ? 0.25 : 0.2 }); break;
+    case 'tile': m = new THREE.MeshStandardMaterial({ map: tileTex(arg), roughness: arg.startsWith('floor') || arg === 'checker' ? 0.55 : 0.5 }); break;
     case 'paper': m = new THREE.MeshStandardMaterial({ map: wallpaperTex(arg), roughness: 0.75 }); break;
     default: throw new Error('нет материала ' + key);
   }
@@ -576,7 +576,7 @@ export function splitWallMaterial(upperKey, lowerTile, splitY, borderHex = '#b4a
   const upper = upperKey.startsWith('tile:') ? tileTex(upperKey.slice(5))
     : upperKey.startsWith('paint:') ? paintTex(upperKey.slice(6)) : wallpaperTex(upperKey);
   const lower = tileTex(lowerTile);
-  const m = new THREE.MeshStandardMaterial({ map: upper, roughness: 0.5 });
+  const m = new THREE.MeshStandardMaterial({ map: upper, roughness: 0.75 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.lowerMap = { value: lower };
     shader.uniforms.uSplit = { value: splitY };
