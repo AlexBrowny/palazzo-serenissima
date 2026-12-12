@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru" data-title="bookingsPageTitle" data-page="bookings">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Заявки на показ</title>
+  <meta name="theme-color" content="#06080c">
+  <script src="js/theme.js"></script>
+  <link rel="preload" href="fonts/manrope/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="topbar"></header>
+
+  <main class="bookingsPage">
+    <section class="card">
+      <h1 class="aptTitle" data-i18n="bookingsTitle">Заявки на показ</h1>
+      <p class="aptSub" data-i18n="bookingsSub">Список обновляется сам каждые 3 секунды</p>
+      <p class="bookingsState" id="bookingsState" role="status"></p>
+      <p class="bookingsEmpty" id="bookingsEmpty" data-i18n="bookingsEmpty" hidden>Заявок пока нет</p>
+      <div class="tableWrap" id="bookingsWrap" hidden>
+        <table class="bookingsTable">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="colCreated">Создана</th>
+              <th scope="col" data-i18n="colName">Имя</th>
+              <th scope="col" data-i18n="colPhone">Телефон</th>
+              <th scope="col" data-i18n="colApartment">Квартира</th>
+              <th scope="col" data-i18n="colViewing">Показ</th>
+            </tr>
+          </thead>
+          <tbody id="bookingsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/bookings.js"></script>
+</body>
+</html>
