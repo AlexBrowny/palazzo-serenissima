@@ -255,7 +255,39 @@
       }
     }
 
+    // ---------- Ровная сетка фасада: окна стены F встают на оси витража ----------
+    if (spec.facadeGrid) snapWindowsToGrid(windows, rooms, spec.facadeGrid, w, corner);
+
     return finalize({ id: spec.id, w, d, e, c, corner, mirror, rooms, doors, windows, rooms_n: spec.rooms });
+  }
+
+  // Окна на фасадной стене (F) переставляются на ближайшую ось сетки внутри своей комнаты.
+  // axes — координаты осей в системе квартиры (уже после зеркала). Ширина окна — две ячейки витража
+  // (230 см), «полифоры» — четыре (480 см); если столько не помещается, окно сужается до того, что влезает
+  // (шаг сетки меньше любой комнаты с окном, так что окно не уже ~100 см).
+  // Случайные числа здесь не используются, поэтому остальная планировка не меняется.
+  const GRID_WIDTH = { window: 230, polifora: 480 };
+  const GRID_GAP = 10; // от окна до внутренней грани стены
+  function snapWindowsToGrid(windows, rooms, axes, w, corner) {
+    const tL = corner === 'left' ? T_FACADE : T_PARTY;
+    const tR = corner === 'right' ? T_FACADE : T_PARTY;
+    for (const win of windows) {
+      if (win.wall !== 'F') continue;
+      const r = rooms.find((room) => room.id === win.room);
+      const lo = r.x + (r.x === 0 ? tL : T_INT / 2) + GRID_GAP;
+      const hi = r.x + r.w - (r.x + r.w === w ? tR : T_INT / 2) - GRID_GAP;
+      const want = GRID_WIDTH[win.kind] || GRID_WIDTH.window;
+      let best = null;
+      for (const a of axes) {
+        if (a <= lo || a >= hi) continue;
+        const fit = Math.min(want, 2 * Math.min(a - lo, hi - a));
+        const better = !best || fit > best.fit || (fit === best.fit && Math.abs(a - win.c) < Math.abs(best.a - win.c));
+        if (better) best = { a, fit };
+      }
+      if (!best) continue; // оси в комнате нет (не бывает при ширине комнаты больше шага сетки)
+      win.c = best.a;
+      win.w = Math.floor(best.fit / 5) * 5;
+    }
   }
 
   // Стены, проёмы, внутренние области комнат, точка появления.

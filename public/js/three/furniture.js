@@ -69,11 +69,12 @@ const roundedRect = (w, h, r) => {
   return s;
 };
 
-const SOFA = ['#7a3b3b', '#2f4f6f', '#6b6f4a', '#8a7a5a', '#3c3c44', '#a88a6a', '#4b6a5a'];
-const ACCENT = ['#8e2f2b', '#2f5a4a', '#2c4a7a', '#b9975b', '#5b3b6a', '#a8553a'];
-const LINEN = ['#f3efe6', '#e8ebf0', '#f1e4dc'];
-const WOODS = ['oak', 'walnut', 'ash'];
-const KITCHEN = ['#e9e4d6', '#8fa08a', '#2f4156', '#c9b98e', '#f3f1ea'];
+// Современная палитра: серые и песочные ткани, акценты — циан, латунь, сланец; светлое дерево
+const SOFA = ['#8d9196', '#5f666e', '#c9c2b6', '#3c4148', '#a8a39a', '#6e7b82', '#2e3338'];
+const ACCENT = ['#1fa2b6', '#c9a46a', '#5f7a86', '#d9d4cc', '#3c4148', '#8aa1a8'];
+const LINEN = ['#f4f4f2', '#eceff2', '#e9e6e1'];
+const WOODS = ['oak', 'ash', 'white'];
+const KITCHEN = ['#f2f2f0', '#2b3038', '#d6d3cd', '#8c949b', '#e7e4de'];
 
 const pick = (list, h, salt = 0) => list[(h + salt * 13) % list.length];
 
@@ -84,7 +85,7 @@ const BUILD = {
     const wood = `wood:${pick(WOODS, h)}`;
     const linen = `fabric:${pick(LINEN, h, 1)}`;
     const accent = `fabric:${pick(ACCENT, h, 2)}`;
-    const head = h % 2 ? `velvet:${pick(SOFA, h, 3)}` : `leather:${pick(['#5a4636', '#3a3a3f', '#8a7258'], h, 3)}`;
+    const head = h % 2 ? `velvet:${pick(SOFA, h, 3)}` : `leather:${pick(['#3a3d42', '#7b746a', '#c9c2b6'], h, 3)}`;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.box(wood, 0.07, 0.14, 0.07, sx * (W / 2 - 0.06), 0.07, sz * (D / 2 - 0.06));
     a.box(wood, W, 0.12, D, 0, 0.2, 0);
     a.rbox(linen, W - 0.06, H - 0.26, D - 0.08, 0.05, 0, 0.26 + (H - 0.26) / 2, 0.01);
@@ -101,7 +102,7 @@ const BUILD = {
     // мягкое изголовье с капитоне
     a.rbox(head, W + 0.1, 0.98, 0.1, 0.04, 0, 0.62, -D / 2 - 0.02);
     for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) {
-      a.sph('brass', 0.014, -W * 0.38 + (c / 5) * W * 0.76, 0.55 + r * 0.17, -D / 2 + 0.035);
+      a.sph('chrome', 0.014, -W * 0.38 + (c / 5) * W * 0.76, 0.55 + r * 0.17, -D / 2 + 0.035);
     }
     a.box(wood, W + 0.12, 0.05, 0.12, 0, 1.13, -D / 2 - 0.02);
     return a.build();
@@ -116,12 +117,12 @@ const BUILD = {
     for (let i = 0; i < 2; i++) {
       const y = 0.09 + dh / 2 + i * (dh + 0.02);
       a.box('wood:' + (wood.endsWith('white') ? 'white' : 'oak'), W - 0.05, dh, 0.02, 0, y + 0.02, D / 2 + 0.005);
-      a.sph('brass', 0.016, 0, y + 0.02, D / 2 + 0.03);
+      a.sph('chrome', 0.016, 0, y + 0.02, D / 2 + 0.03);
     }
     a.box(`stone:${'#e9e4da'}`, W + 0.02, 0.025, D + 0.02, 0, H + 0.0125, 0);
     // настольная лампа
-    a.cyl('brass', 0.07, 0.08, 0.03, 0, H + 0.04, -0.03);
-    a.cyl('brass', 0.012, 0.012, 0.26, 0, H + 0.17, -0.03);
+    a.cyl('chrome', 0.07, 0.08, 0.03, 0, H + 0.04, -0.03);
+    a.cyl('chrome', 0.012, 0.012, 0.26, 0, H + 0.17, -0.03);
     a.cyl('shade', 0.1, 0.15, 0.2, 0, H + 0.38, -0.03, 0, 0, 24);
     return a.build();
   },
@@ -138,7 +139,7 @@ const BUILD = {
       a.box(wood, dw - 0.012, H - 0.22, 0.025, x, 0.08 + (H - 0.22) / 2 + 0.03, D / 2 - 0.01);
       a.box('black', dw - 0.012 - 0.12, H - 0.22 - 0.18, 0.003, x, 0.08 + (H - 0.22) / 2 + 0.03, D / 2 + 0.0035);
       const side = i % 2 ? -1 : 1;
-      a.cyl('brass', 0.008, 0.008, 0.28, x + side * (dw / 2 - 0.045), H * 0.5, D / 2 + 0.03);
+      a.cyl('chrome', 0.008, 0.008, 0.28, x + side * (dw / 2 - 0.045), H * 0.5, D / 2 + 0.03);
     }
     a.box(wood, W + 0.04, 0.09, D + 0.03, 0, H - 0.045, 0.0);
     a.box(wood, W + 0.07, 0.03, D + 0.05, 0, H - 0.01, 0.005);
@@ -148,14 +149,14 @@ const BUILD = {
   dresser(W, H, D, h) {
     const a = new Asm();
     const wood = `wood:${pick(['walnut', 'oak', 'white'], h, 1)}`;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('brass', 0.022, 0.016, 0.1, sx * (W / 2 - 0.07), 0.05, sz * (D / 2 - 0.06));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('chrome', 0.022, 0.016, 0.1, sx * (W / 2 - 0.07), 0.05, sz * (D / 2 - 0.06));
     a.box(wood, W, H - 0.13, D, 0, 0.1 + (H - 0.13) / 2, 0);
     const rows = 3;
     const rh = (H - 0.2) / rows;
     for (let r = 0; r < rows; r++) {
       const y = 0.12 + rh * (r + 0.5);
       a.box(wood, W - 0.05, rh - 0.015, 0.02, 0, y, D / 2 + 0.005);
-      a.cyl('brass', 0.009, 0.009, 0.14, 0, y, D / 2 + 0.04, 0, Math.PI / 2);
+      a.cyl('chrome', 0.009, 0.009, 0.14, 0, y, D / 2 + 0.04, 0, Math.PI / 2);
     }
     a.box(`stone:#d9d2c3`, W + 0.04, 0.03, D + 0.03, 0, H - 0.015, 0);
     return a.build();
@@ -165,7 +166,7 @@ const BUILD = {
     const a = new Asm();
     const fab = h % 3 ? `velvet:${pick(SOFA, h)}` : `leather:${pick(['#5a4636', '#2f2b2a', '#8a6a4a'], h)}`;
     const acc = `fabric:${pick(ACCENT, h, 1)}`;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('brass', 0.02, 0.014, 0.11, sx * (W / 2 - 0.08), 0.055, sz * (D / 2 - 0.08));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('chrome', 0.02, 0.014, 0.11, sx * (W / 2 - 0.08), 0.055, sz * (D / 2 - 0.08));
     a.rbox(fab, W, 0.2, D, 0.04, 0, 0.21, 0);
     const n = Math.max(2, Math.round((W - 0.36) / 0.62));
     const cw = (W - 0.36) / n;
@@ -184,7 +185,7 @@ const BUILD = {
   armchair(W, H, D, h) {
     const a = new Asm();
     const fab = `velvet:${pick(SOFA, h, 2)}`;
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('brass', 0.02, 0.014, 0.11, sx * (W / 2 - 0.08), 0.055, sz * (D / 2 - 0.08));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('chrome', 0.02, 0.014, 0.11, sx * (W / 2 - 0.08), 0.055, sz * (D / 2 - 0.08));
     a.rbox(fab, W, 0.2, D, 0.04, 0, 0.21, 0);
     a.rbox(fab, W - 0.3, 0.17, D * 0.65, 0.06, 0, 0.39, D * 0.15);
     a.rbox(fab, W - 0.02, H * 0.7, 0.18, 0.07, 0, 0.3 + H * 0.35, -D / 2 + 0.1, -0.08);
@@ -198,7 +199,7 @@ const BUILD = {
     if (H < 0.6) { // журнальный столик: столешница, полка, латунные ножки
       a.rbox(top, W, 0.04, D, 0.015, 0, H - 0.02, 0);
       a.rbox(`wood:${pick(WOODS, h, 1)}`, W - 0.12, 0.025, D - 0.1, 0.01, 0, 0.14, 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('brass', 0.016, 0.016, H - 0.04, sx * (W / 2 - 0.06), (H - 0.04) / 2, sz * (D / 2 - 0.06));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) a.cyl('chrome', 0.016, 0.016, H - 0.04, sx * (W / 2 - 0.06), (H - 0.04) / 2, sz * (D / 2 - 0.06));
     } else if (h % 3 === 0) { // обеденный на пьедестале
       a.rbox(top, W, 0.045, D, 0.02, 0, H - 0.0225, 0);
       a.cyl(`wood:${pick(WOODS, h, 2)}`, 0.07, 0.09, H - 0.05, 0, (H - 0.05) / 2, 0);
@@ -298,14 +299,14 @@ const BUILD = {
     for (let i = 0; i < n; i++) {
       const x = -W / 2 + (W / n) * (i + 0.5);
       a.box(body, W / n - 0.02, H - 0.16, 0.02, x, 0.08 + (H - 0.16) / 2, D / 2 + 0.005);
-      a.cyl('brass', 0.008, 0.008, 0.12, x + (i ? -1 : 1) * (W / n / 2 - 0.06), H * 0.7, D / 2 + 0.035, 0, Math.PI / 2);
+      a.cyl('chrome', 0.008, 0.008, 0.12, x + (i ? -1 : 1) * (W / n / 2 - 0.06), H * 0.7, D / 2 + 0.035, 0, Math.PI / 2);
     }
     a.box('stone:#f1efea', W + 0.02, 0.03, D + 0.02, 0, H - 0.015, 0);
     a.sph('ceramic', 0.17, 0, H + 0.005, 0.03, Math.min(1.2, W / 0.35 * 0.7), 0.18, 0.85);
     a.cyl('chrome', 0.012, 0.012, 0.22, 0, H + 0.11, -D / 2 + 0.07);
     a.cyl('chrome', 0.01, 0.01, 0.12, 0, H + 0.21, -D / 2 + 0.13, Math.PI / 2, 0);
     // зеркало на стене над умывальником
-    a.box('brass', W * 0.86, 0.96, 0.02, 0, H + 0.74, -D / 2 + 0.012);
+    a.box('black', W * 0.86, 0.96, 0.02, 0, H + 0.74, -D / 2 + 0.012);
     a.box('mirror', W * 0.86 - 0.05, 0.91, 0.006, 0, H + 0.74, -D / 2 + 0.024);
     return a.build();
   },
@@ -313,7 +314,7 @@ const BUILD = {
   kitchenset(W, H, D, h) {
     const a = new Asm();
     const fronts = `gloss:${pick(KITCHEN, h)}`;
-    const handle = h % 2 ? 'brass' : 'chrome';
+    const handle = h % 2 ? 'black' : 'chrome';
     a.box('black', W - 0.04, 0.1, D - 0.07, 0, 0.05, -0.01);
     a.box('wood:white', W, H - 0.14, D - 0.02, 0, 0.1 + (H - 0.14) / 2, -0.01);
     const n = Math.max(1, Math.round(W / 0.6));
@@ -362,7 +363,7 @@ const BUILD = {
     const apron = new THREE.PlaneGeometry(W, 0.6);
     const uv = apron.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W, uv.getY(i) * 0.6);
-    a.put('tile:majolica', apron, 0, H + 0.34, -D / 2 + 0.008);
+    a.put('tile:quartz', apron, 0, H + 0.34, -D / 2 + 0.008); // фартук из белого кварца
     return a.build();
   },
 
@@ -401,8 +402,8 @@ const BUILD = {
 
   lamp(W, H) {
     const a = new Asm();
-    a.cyl('brass', 0.15, 0.17, 0.03, 0, 0.015, 0);
-    a.cyl('brass', 0.012, 0.012, H - 0.3, 0, (H - 0.3) / 2 + 0.03, 0);
+    a.cyl('chrome', 0.15, 0.17, 0.03, 0, 0.015, 0);
+    a.cyl('chrome', 0.012, 0.012, H - 0.3, 0, (H - 0.3) / 2 + 0.03, 0);
     a.cyl('shade', 0.13, 0.19, 0.3, 0, H - 0.15, 0, 0, 0, 28);
     return a.build();
   },

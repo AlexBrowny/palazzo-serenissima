@@ -1,6 +1,7 @@
 // Страница квартиры: карточка, 2D-схема, 3D-просмотр в разрезе, прогулка по квартире.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, M, ready, newRenderer, applyEnvironment } from './three/common.js';
+import { THREE, M, ready, applyEnvironment } from './three/common.js';
+import { createView } from './three/renderkit.js';
 import * as walker from './three/walker.js';
 import { buildApartment, disposeApartment } from './apartment3d.js';
 
@@ -43,9 +44,14 @@ function renderCard() {
     [t('factWindows'), flat.corner ? t('windowsTwo') : t('windowsOne')],
   ];
   // цена и статус есть только у квартир из apartments.json
+  const tag = $('priceTag');
+  tag.hidden = !flat.sale;
   if (flat.sale) {
-    facts.push([t('factPrice'), `${formatPrice(flat.sale.price)} ${t('currency')}`]);
-    facts.push([t('factStatus'), t(flat.sale.status === 'sold' ? 'statusSold' : 'statusForSale')]);
+    const sold = flat.sale.status === 'sold';
+    tag.classList.toggle('sold', sold);
+    tag.querySelector('b').textContent = `${formatPrice(flat.sale.price)} ${t('currency')}`;
+    tag.querySelector('span').textContent = t(sold ? 'statusSold' : 'statusForSale');
+    tag.setAttribute('aria-label', `${t('factPrice')}: ${tag.querySelector('b').textContent}. ${t('factStatus')}: ${tag.querySelector('span').textContent}`);
   }
   $('facts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
@@ -80,12 +86,15 @@ function renderCard() {
 // ---------- 2D-схема ----------
 function drawPlan() {
   if (!data) return;
-  window.drawApartmentPlan($('plan2d'), { layout: data.layout, items: data.items }, { furniture: furnished });
+  window.drawApartmentPlan($('plan2d'), { layout: data.layout, items: data.items }, {
+    furniture: furnished, northDown: data.flat.side === 'N',
+  });
 }
 
 // ---------- 3D в разрезе ----------
 const canvas = $('preview3d');
 let renderer = null;
+let view = null;
 let scene = null;
 let camera = null;
 let controls = null;
@@ -94,16 +103,18 @@ let userMoved = false;
 
 function initPreview() {
   try {
-    renderer = newRenderer(canvas);
+    view = createView(canvas, { bloom: 0.15, onChange: () => render() });
+    renderer = view.renderer;
   } catch (e) {
     canvas.parentElement.hidden = true;
-    $('views').classList.remove('split');
+    $('views').classList.remove('split', 'only3d');
+    $('aptView').hidden = true;
     return false;
   }
   renderer.localClippingEnabled = true;
   scene = new THREE.Scene();
   applyEnvironment(renderer, scene, 0.35);
-  scene.background = new THREE.Color(0xeae3d5);
+  scene.background = new THREE.Color(window.UITheme.tokens('--')['scene-bg'] || '#070b11');
   camera = new THREE.PerspectiveCamera(45, 1, 0.05, 1000);
   controls = new OrbitControls(camera, canvas);
   controls.maxPolarAngle = Math.PI * 0.49;
@@ -111,9 +122,28 @@ function initPreview() {
   controls.maxDistance = 60;
   controls.addEventListener('change', render);
   controls.addEventListener('start', () => { userMoved = true; });
-  new ResizeObserver(() => { resize(); drawPlan(); }).observe(canvas.parentElement);
+  const ro = new ResizeObserver(() => { resize(); drawPlan(); });
+  ro.observe(canvas.parentElement);
+  ro.observe($('plan2d').parentElement);
   return true;
 }
+
+// ---------- Вид: только схема, только 3D или рядом ----------
+const VIEW_KEY = 'apt-view';
+const VIEWS = ['only2d', 'only3d', 'split'];
+function setView(mode) {
+  if (!VIEWS.includes(mode)) mode = 'split';
+  const views = $('views');
+  views.classList.remove(...VIEWS);
+  views.classList.add(mode);
+  document.querySelectorAll('[data-aptview]').forEach((b) => b.classList.toggle('active', b.dataset.aptview === mode));
+  try { localStorage.setItem(VIEW_KEY, mode); } catch (e) { /* не страшно */ }
+}
+document.querySelectorAll('[data-aptview]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.aptview)));
+document.addEventListener('themechange', () => {
+  if (scene) { scene.background = new THREE.Color(window.UITheme.tokens('--')['scene-bg']); render(); }
+  drawPlan();
+});
 
 function fitCamera() {
   const L = data.layout;
@@ -139,14 +169,14 @@ function build3d() {
 }
 
 function render() {
-  if (renderer && canvas.clientWidth > 0) renderer.render(scene, camera);
+  if (view && canvas.clientWidth > 0) view.render(scene, camera);
 }
 
 function resize() {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   if (!renderer || !w || !h) return;
-  renderer.setSize(w, h, false);
+  view.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (data && !userMoved) fitCamera();
@@ -155,7 +185,8 @@ function resize() {
 
 // ---------- Прогулка: тур по дому, начиная с этой квартиры ----------
 function enterWalk() {
-  import('./tour.js').then((m) => m.startTour({ flatId: data.flat.id, height: Number($('userHeight').value) }));
+  // та же расстановка мебели, что сейчас на схеме и в 3D-превью
+  import('./tour.js').then((m) => m.startTour({ flatId: data.flat.id, variant: data.variant || 0, height: Number($('userHeight').value) }));
 }
 
 // ---------- Запуск ----------
@@ -178,10 +209,15 @@ async function main() {
   renderCard();
   const ok = initPreview();
   if (ok) {
+    let saved = 'split';
+    try { saved = localStorage.getItem(VIEW_KEY) || 'split'; } catch (e) { /* по умолчанию рядом */ }
+    setView(saved);
     resize();
     build3d();
   }
   drawPlan();
+  // шрифт схемы мог догрузиться позже первой отрисовки
+  if (document.fonts) document.fonts.ready.then(drawPlan);
 }
 
 document.querySelectorAll('[data-furn]').forEach((b) =>

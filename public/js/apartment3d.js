@@ -1,39 +1,39 @@
-// 3D-квартира в венецианском стиле: стены с обоями и кафелем, стрельчатые окна со шторами,
-// двери, которые открываются и закрываются, полы, потолки, свет и мебель с декором.
+// 3D-квартира в стиле хайтек: светлые крашеные стены, дубовый пол, керамогранит и кварц в мокрых
+// зонах и на кухне, панорамные окна с льняными шторами на потолочном карнизе, гладкие двери,
+// которые открываются и закрываются, светодиодная подсветка потолка, линейные светильники, мебель с декором.
 // Координаты как на плане квартиры: 1 см = 0.01 единицы сцены, x → X, y → Z, высота → Y.
-// Режим interior — для прогулки (потолки, карнизы, люстры), cutaway — «кукольный дом» сверху:
+// Режим interior — для прогулки (потолки, подсветка, светильники), cutaway — «кукольный дом» сверху:
 // стены срезаны на высоте 1,4 м, наружных слоёв нет.
 import { THREE, M, makeFurniture, placeFurniture, disposeTree } from './three/common.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 import { fm, splitWallMaterial } from './three/materials.js';
 
-const BEDROOM_PAPER = ['verde', 'celeste', 'salvia', 'rosa', 'azzurro'];
-const RUG_COLORS = ['#7a2d2d', '#2f4a63', '#5a6b4a', '#8a6a3a', '#4a3a5a'];
-const CURTAINS = ['#8e2f2b', '#2f5a4a', '#2c4a7a', '#b9975b', '#6b3b4a', '#d9c9a0'];
+const WHITE = '#f2f1ee'; // основная краска стен
+const BEDROOM_PAINT = ['#eef0ed', '#ebeef1', '#f1eee9', '#eceeee']; // едва заметные оттенки спален
+const RUG_COLORS = ['#c9c4bb', '#9aa3ab', '#b7aa98', '#7f8a86', '#d6d2ca'];
+const CURTAINS = ['#ece8df', '#e1ded8', '#d7dadd', '#e8e2d6'];
+const PAINTINGS = 24; // столько разных картин на весь дом — кэш текстур ограничен
 const WET = ['bath', 'ensuite', 'wc'];
 const hash = (s) => window.RNG.hash(String(s));
 
 function roomStyle(room, aptId) {
   const h = hash(aptId + room.id);
+  const oak = V.material('oak');
   switch (room.type) {
-    case 'salotto': return { paper: 'rosso', floor: V.material('herringbone') };
-    case 'living': return { paper: 'ocra', floor: V.material('herringbone') };
-    case 'kitchenliving': return { paper: 'champagne', floor: V.material('herringbone') };
-    case 'room': return { paper: 'celeste', floor: V.material('herringbone') };
-    case 'bedroom': return { paper: BEDROOM_PAPER[h % BEDROOM_PAPER.length], floor: V.material('herringbone') };
-    case 'bath': case 'ensuite': case 'wc': return { tile: true, floor: fm('tile:floorMarble') };
-    case 'kitchen': return { paper: 'crema', apron: true, floor: fm('tile:floorCotto') };
-    case 'wardrobe': return { paper: 'salvia', floor: V.material('herringbone') };
-    case 'hall': return { paper: 'champagne', floor: fm('tile:checker') };
-    default: return { paper: 'crema', floor: V.material('terrazzo') }; // галерея
+    case 'bedroom': return { paint: BEDROOM_PAINT[h % BEDROOM_PAINT.length], floor: oak };
+    case 'bath': case 'ensuite': case 'wc': return { tile: true, floor: V.material('porcelain') };
+    case 'kitchen': return { paint: WHITE, apron: true, floor: V.material('porcelain') };
+    case 'hall': return { paint: WHITE, floor: V.material('porcelain') };
+    default: return { paint: WHITE, floor: oak }; // гостиные, комнаты, гардеробные, галерея
   }
 }
 
 function wallMaterialOf(style) {
-  if (style.tile) return splitWallMaterial('tile:subway', 'stone', 1.35, '#b4863a');
-  if (style.apron) return splitWallMaterial('crema', 'majolica', 1.5, '#2c5da3');
-  return fm('paper:' + style.paper);
+  // ванные: крупный керамогранит до 2,4 м, выше краска; кухня: кварц до 1,5 м
+  if (style.tile) return splitWallMaterial('paint:' + WHITE, 'largeStone', 2.4, '#c4c8cc');
+  if (style.apron) return splitWallMaterial('paint:' + WHITE, 'quartz', 1.5, '#c4c8cc');
+  return fm('paint:' + style.paint);
 }
 
 export function buildApartment(data, opts = {}) {
@@ -85,15 +85,15 @@ export function buildApartment(data, opts = {}) {
       const c = new THREE.Object3D();
       c.rotation.x = Math.PI / 2;
       c.position.set((r.x + r.w / 2) * M, H, (r.y + r.l / 2) * M);
-      batch(V.material('plaster'), new THREE.PlaneGeometry(r.w * M, r.l * M), c);
+      batch(V.material('ceilingWhite'), new THREE.PlaneGeometry(r.w * M, r.l * M), c);
     }
   }
 
   // ---------- Стены ----------
-  const stone = V.material('stone');
-  const whiteWood = fm('wood:white');
+  const windowFrame = V.material('aluminium');
+  const doorFrame = fm('paint:#e6e6e3');
   const glassMat = V.material('glass');
-  const skirtMat = fm('wood:white');
+  const skirtMat = fm('paint:#e9e9e6'); // низкий плинтус в цвет стен
 
   // Плита с проёмами. dir: +1 — комната со стороны больших координат, −1 — меньших
   function addSlab(edge, from, to, side0, depth, material, ops, room, dir) {
@@ -113,10 +113,10 @@ export function buildApartment(data, opts = {}) {
     if (len - cur > 0.05) segs.push([cur, len]);
     for (const [s0, s1] of segs) {
       const along = from * M + (s0 + s1) / 2;
-      const g = edge.axis === 'x' ? new THREE.BoxGeometry(s1 - s0, 0.1, 0.015) : new THREE.BoxGeometry(0.015, 0.1, s1 - s0);
+      const g = edge.axis === 'x' ? new THREE.BoxGeometry(s1 - s0, 0.06, 0.012) : new THREE.BoxGeometry(0.012, 0.06, s1 - s0);
       const t = new THREE.Object3D();
-      if (edge.axis === 'x') t.position.set(along, 0.05, face);
-      else t.position.set(face, 0.05, along);
+      if (edge.axis === 'x') t.position.set(along, 0.03, face);
+      else t.position.set(face, 0.03, along);
       batch(skirtMat, g, t);
     }
   }
@@ -128,7 +128,7 @@ export function buildApartment(data, opts = {}) {
       const geo = V.frameGeometry(op.frame, (edge.t + 6) * M);
       const tmp = new THREE.Mesh(geo);
       V.placeOnWall(tmp, edge.axis, from, edge.pos - edge.t / 2 - 3, edge.t + 6);
-      batch(wallMat(op.kind === 'door' || op.kind === 'entrance' ? whiteWood : stone), geo, tmp);
+      batch(wallMat(op.kind === 'window' || op.kind === 'polifora' ? windowFrame : doorFrame), geo, tmp);
       if (op.glass) {
         const g = new THREE.Object3D();
         const along = from * M + op.glass.cx;
@@ -171,7 +171,8 @@ export function buildApartment(data, opts = {}) {
         .filter((o) => o.c - o.w / 2 >= from - 1e-6 && o.c + o.w / 2 <= to + 1e-6)
         .map((o) => V.openingGeometry(o, o.c - from));
       addSlab(edge, from, to, inner0, edge.t - skin, wallMats.get(room.id), ops, room, roomAbove ? 1 : -1);
-      if (!cutaway) addSlab(edge, from, to, outer0, skin, V.material(edge.side === 'E' ? 'wall:crema' : 'wall:rosa'), ops, null, 1);
+      // снаружи: со стороны коридора — тёмные рейки, на фасаде — графитовая панель
+      if (!cutaway) addSlab(edge, from, to, outer0, skin, V.material(edge.side === 'E' ? 'slats' : 'facadePanel'), ops, null, 1);
       addFrames(edge, from, ops);
     }
   }
@@ -187,28 +188,29 @@ export function buildApartment(data, opts = {}) {
     const inset = (win.wall === 'F' ? L.d - win.t : win.wall === 'L' ? win.t : L.w - win.t) * M;
     const gap = win.kind === 'polifora' ? 0.55 : 0.4;
     const pw = 0.5;
-    const ph = 2.65;
+    const ph = H - 0.08; // от пола до потолочного карниза
     for (const side of [-1, 1]) {
       const geo = new THREE.PlaneGeometry(pw, ph);
       const uv = geo.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * pw, uv.getY(i) * ph);
       const c = win.c * M + side * (win.w * M / 2 + gap - pw / 2 + 0.08);
       const g = new THREE.Object3D();
-      if (win.wall === 'F') { g.position.set(c, 0.12 + ph / 2, inset - 0.05); g.rotation.y = Math.PI; }
-      else if (win.wall === 'L') { g.position.set(inset + 0.05, 0.12 + ph / 2, c); g.rotation.y = Math.PI / 2; }
-      else { g.position.set(inset - 0.05, 0.12 + ph / 2, c); g.rotation.y = -Math.PI / 2; }
+      if (win.wall === 'F') { g.position.set(c, 0.02 + ph / 2, inset - 0.08); g.rotation.y = Math.PI; }
+      else if (win.wall === 'L') { g.position.set(inset + 0.08, 0.02 + ph / 2, c); g.rotation.y = Math.PI / 2; }
+      else { g.position.set(inset - 0.08, 0.02 + ph / 2, c); g.rotation.y = -Math.PI / 2; }
       batch(mat, geo, g);
     }
-    // карниз со штангой
-    const rod = new THREE.Object3D();
-    if (win.wall === 'F') { rod.rotation.z = Math.PI / 2; rod.position.set(win.c * M, 2.82, inset - 0.07); }
-    else { rod.rotation.x = Math.PI / 2; rod.position.set(win.wall === 'L' ? inset + 0.07 : inset - 0.07, 2.82, win.c * M); }
-    batch(V.material('brass'), new THREE.CylinderGeometry(0.014, 0.014, win.w * M + gap * 2 + 0.4, 10), rod);
+    // потолочный карниз: тонкий чёрный профиль вдоль окна
+    const track = new THREE.Object3D();
+    const tl = win.w * M + gap * 2 + 0.4;
+    if (win.wall === 'F') track.position.set(win.c * M, H - 0.02, inset - 0.08);
+    else { track.rotation.y = Math.PI / 2; track.position.set(win.wall === 'L' ? inset + 0.08 : inset - 0.08, H - 0.02, win.c * M); }
+    batch(V.material('blackMetal'), new THREE.BoxGeometry(tl, 0.03, 0.05), track);
   }
 
   // ---------- Двери: створки на петлях ----------
   const doorsApi = [];
-  const handleGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.13, 8);
+  const handleGeo = new THREE.BoxGeometry(0.018, 0.018, 0.16); // чёрная ручка-скоба
   L.doors.forEach((d, index) => {
     if (d.kind === 'arch') return;
     const into = roomById.get(d.into);
@@ -250,11 +252,11 @@ export function buildApartment(data, opts = {}) {
     const knobs = [];
     for (const face of [-1, 1]) {
       const kg = handleGeo.clone();
-      if (d.axis === 'x') { kg.rotateX(Math.PI / 2); kg.translate(edgeSign * (d.w * M - 0.1), 1.0, face * 0.05); }
-      else { kg.rotateZ(Math.PI / 2); kg.translate(face * 0.05, 1.0, edgeSign * (d.w * M - 0.1)); }
+      if (d.axis === 'x') { kg.rotateY(Math.PI / 2); kg.translate(edgeSign * (d.w * M - 0.12), 1.0, face * 0.04); }
+      else kg.translate(face * 0.04, 1.0, edgeSign * (d.w * M - 0.12));
       knobs.push(kg.toNonIndexed());
     }
-    pivot.add(new THREE.Mesh(mergeGeometries(knobs), V.material('brass')));
+    pivot.add(new THREE.Mesh(mergeGeometries(knobs), fm('handle')));
     group.add(pivot);
     doorsApi.push({
       index,
@@ -292,21 +294,23 @@ export function buildApartment(data, opts = {}) {
     return moving;
   }
 
-  // ---------- Карнизы под потолком ----------
+  // ---------- Светодиодная подсветка по периметру потолка (жилые комнаты и прихожая) ----------
+  const coveRooms = ['salotto', 'living', 'kitchenliving', 'room', 'bedroom', 'hall'];
   if (interior) {
     for (const r of L.rooms) {
+      if (!coveRooms.includes(r.type)) continue;
       const i = r.inner;
       const strips = [
-        [i.x + i.w / 2, i.y + 4, i.w, 0.09, 0],
-        [i.x + i.w / 2, i.y + i.l - 4, i.w, 0.09, 0],
-        [i.x + 4, i.y + i.l / 2, i.l, 0.09, Math.PI / 2],
-        [i.x + i.w - 4, i.y + i.l / 2, i.l, 0.09, Math.PI / 2],
+        [i.x + i.w / 2, i.y + 6, i.w - 12, 0],
+        [i.x + i.w / 2, i.y + i.l - 6, i.w - 12, 0],
+        [i.x + 6, i.y + i.l / 2, i.l - 12, Math.PI / 2],
+        [i.x + i.w - 6, i.y + i.l / 2, i.l - 12, Math.PI / 2],
       ];
-      for (const [cx, cy, len, dd, rot] of strips) {
+      for (const [cx, cy, len, rot] of strips) {
         const t = new THREE.Object3D();
-        t.position.set(cx * M, H - 0.07, cy * M);
+        t.position.set(cx * M, H - 0.012, cy * M);
         t.rotation.y = rot;
-        batch(V.material('plaster'), new THREE.BoxGeometry(len * M, 0.14, dd), t);
+        batch(V.material('led:warm'), new THREE.BoxGeometry(len * M, 0.012, 0.02), t);
       }
     }
   }
@@ -320,12 +324,12 @@ export function buildApartment(data, opts = {}) {
   }
 
   // ---------- Свет и люстры ----------
-  group.add(new THREE.HemisphereLight(0xfff6e6, 0x8a7966, interior ? 1.0 : 1.6));
+  group.add(new THREE.HemisphereLight(0xf6f8ff, 0x9a958d, interior ? 0.85 : 1.35));
   const lit = ['salotto', 'living', 'kitchenliving', 'room', 'bedroom'];
   for (const r of L.rooms) {
     const area = (r.inner.w * r.inner.l) / 10000;
     if (area < 3.5) continue;
-    const light = new THREE.PointLight(0xfff0d8, 4 + area * 1.2, 0, 2);
+    const light = new THREE.PointLight(0xfff3e4, 2.2 + area * 0.75, 0, 2);
     light.position.set((r.inner.x + r.inner.w / 2) * M, H - 0.45, (r.inner.y + r.inner.l / 2) * M);
     if (r.type === 'salotto' && interior) {
       light.castShadow = true;
@@ -334,11 +338,12 @@ export function buildApartment(data, opts = {}) {
     }
     group.add(light);
     if (interior && lit.includes(r.type)) {
-      const ch = V.chandelier(H);
-      ch.position.x = light.position.x;
-      ch.position.z = light.position.z;
-      if (r.type === 'bedroom' || r.type === 'room') ch.scale.setScalar(0.75);
-      group.add(ch);
+      // линейный светильник над центром комнаты, вдоль её длинной стороны
+      const pendant = V.linearPendant(H, r.type === 'bedroom' || r.type === 'room' ? 1.0 : 1.4);
+      pendant.position.x = light.position.x;
+      pendant.position.z = light.position.z;
+      if (r.inner.l > r.inner.w) pendant.rotation.y = Math.PI / 2;
+      group.add(pendant);
     }
   }
 
@@ -396,9 +401,9 @@ export function buildApartment(data, opts = {}) {
         const pw = it.type === 'bed' ? 1.1 : it.type === 'sofa' ? 1.2 : 0.7;
         const ph = it.type === 'dresser' ? 0.9 : 0.7;
         const y = it.type === 'bed' ? 1.55 : it.type === 'sofa' ? 1.45 : 1.55;
-        const seed = hash(it.id) % 997;
+        const seed = hash(it.id) % PAINTINGS;
         const art = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), fm('canvas:' + seed));
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.07, ph + 0.07, 0.03), fm('wood:walnut'));
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.03, ph + 0.03, 0.025), V.material('blackMetal'));
         const off = 0.016;
         const set = (o, depth) => {
           if (wall === 'top') { o.position.set(along * M, y, f.y * M + depth); o.rotation.y = 0; }

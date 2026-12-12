@@ -1,8 +1,8 @@
-// Материалы «как в жизни»: обои с узорами, кафель, дерево, ткани, кожа, сталь, керамика.
-// Всё рисуется кодом на Canvas и кэшируется. Для кафеля у стен есть составной материал:
-// внизу кафель, выше обои (граница задаётся по высоте над полом).
+// Материалы «как в жизни»: краска, крупный керамогранит и кварц, дерево, ткани, кожа, сталь, керамика
+// (старые обои и майолика тоже остались — ими пользуется планировщик). Всё рисуется кодом на Canvas
+// и кэшируется. Для мокрых зон есть составной материал: внизу плитка, выше краска (граница по высоте).
 import * as THREE from 'three';
-import { canvasTexture, wrapDraw } from './venetian.js';
+import { canvasTexture, wrapDraw } from './hitech.js';
 
 const cache = new Map();
 const rng = (seed) => window.RNG.create(seed);
@@ -370,6 +370,51 @@ const TILES = {
     }
   }),
   // створка двери: филёнки
+  // крупноформатный керамогранит стен ванной 60 × 120 см: тёплый светло-серый камень, тонкий шов
+  largeStone: () => tex('tile:largeStone', 512, 2.4, (g, S) => {
+    const r = rng('largestone');
+    const tw = S / 4;
+    const th = S / 2;
+    for (let j = 0; j < 2; j++) {
+      for (let i = 0; i < 4; i++) {
+        const v = r.int(-4, 4);
+        g.fillStyle = `rgb(${222 + v},${221 + v},${217 + v})`;
+        g.fillRect(i * tw, j * th, tw, th);
+        for (let k = 0; k < 900; k++) {
+          g.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.18)' : 'rgba(90,92,96,0.06)';
+          g.fillRect(i * tw + r.next() * tw, j * th + r.next() * th, 1.5, 1.5);
+        }
+        grout(g, i * tw, j * th, tw, th, 'rgba(160,162,166,0.9)', 1.5);
+      }
+    }
+  }),
+  // белый кварц фартука и столешниц: мелкие искры
+  quartz: () => tex('tile:quartz', 512, 1.2, (g, S) => {
+    const r = rng('quartz');
+    g.fillStyle = '#f2f2f0';
+    g.fillRect(0, 0, S, S);
+    for (let k = 0; k < 2600; k++) {
+      g.fillStyle = r.chance(0.6) ? 'rgba(150,154,160,0.16)' : 'rgba(255,255,255,0.6)';
+      const s = 1 + r.next() * 2;
+      g.fillRect(r.next() * S, r.next() * S, s, s);
+    }
+  }),
+  // гладкая белая дверь «под покраску» с тонким вертикальным швом
+  doorFlush: () => tex('doorFlush', 256, 1, (g, S) => {
+    g.fillStyle = '#f1f1ef';
+    g.fillRect(0, 0, S, S);
+    g.fillStyle = 'rgba(120,124,130,0.18)';
+    g.fillRect(S * 0.78, 0, 2, S);
+  }),
+  // входная дверь: графит с вертикальными фрезерованными линиями
+  doorFlushDark: () => tex('doorFlushDark', 256, 1, (g, S) => {
+    g.fillStyle = '#2a3038';
+    g.fillRect(0, 0, S, S);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let x = 24; x < S; x += 32) g.fillRect(x, 0, 2, S);
+    g.fillStyle = 'rgba(255,255,255,0.05)';
+    for (let x = 26; x < S; x += 32) g.fillRect(x, 0, 1, S);
+  }),
   doorPanel: () => tex('doorPanel', 256, 1, (g, S) => {
     g.fillStyle = '#f2eee5';
     g.fillRect(0, 0, S, S);
@@ -415,7 +460,7 @@ export function fm(key) {
     case 'steel': m = new THREE.MeshStandardMaterial({ map: brushed(), roughness: 0.4, metalness: 0.85 }); break;
     case 'chrome': m = new THREE.MeshStandardMaterial({ color: 0xe6eaed, roughness: 0.08, metalness: 1 }); break;
     case 'brass': m = new THREE.MeshStandardMaterial({ color: 0xc19a46, roughness: 0.28, metalness: 0.9 }); break;
-    case 'ceramic': m = new THREE.MeshStandardMaterial({ color: 0xf8f7f3, roughness: 0.1, metalness: 0.0 }); break;
+    case 'ceramic': m = new THREE.MeshStandardMaterial({ color: 0xf8f7f3, roughness: 0.3, metalness: 0.0 }); break;
     case 'stone': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.22, metalness: 0.05 }); break;
     case 'glass': m = new THREE.MeshStandardMaterial({ color: 0xcfe6ee, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.28, depthWrite: false }); break;
     case 'mirror': m = new THREE.MeshStandardMaterial({ color: 0xdfe8ec, roughness: 0.02, metalness: 1 }); break;
@@ -424,15 +469,17 @@ export function fm(key) {
     case 'soil': m = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }); break;
     case 'shade': m = new THREE.MeshStandardMaterial({ color: 0xfff1d4, emissive: 0xffd9a0, emissiveIntensity: 0.7, roughness: 0.9, side: THREE.DoubleSide }); break;
     case 'plain': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.7 }); break;
-    case 'gloss': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.18, metalness: 0.1 }); break;
+    case 'gloss': m = new THREE.MeshStandardMaterial({ color: arg, roughness: 0.4, metalness: 0.05 }); break;
     case 'black': m = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.25, metalness: 0.3 }); break;
-    case 'doorLeaf': m = new THREE.MeshStandardMaterial({ map: tileTex('doorPanel'), roughness: 0.45 }); break;
-    case 'doorDark': m = new THREE.MeshStandardMaterial({ map: tileTex('doorPanelDark'), roughness: 0.4 }); break;
+    case 'doorLeaf': m = new THREE.MeshStandardMaterial({ map: tileTex('doorFlush'), roughness: 0.4 }); break;
+    case 'doorDark': m = new THREE.MeshStandardMaterial({ map: tileTex('doorFlushDark'), roughness: 0.35, metalness: 0.2 }); break;
+    case 'paint': m = new THREE.MeshStandardMaterial({ map: paintTex(arg), roughness: 0.9 }); break;
+    case 'handle': m = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.35, metalness: 0.6 }); break;
     case 'rug': m = new THREE.MeshStandardMaterial({ map: rugTex(arg), roughness: 1 }); break;
     case 'curtain': m = new THREE.MeshStandardMaterial({ map: curtainTex(arg), roughness: 0.95, side: THREE.DoubleSide }); break;
     case 'sheer': m = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 1, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }); break;
     case 'canvas': m = new THREE.MeshStandardMaterial({ map: paintingTex(arg), roughness: 0.8 }); break;
-    case 'tile': m = new THREE.MeshStandardMaterial({ map: tileTex(arg), roughness: arg.startsWith('floor') || arg === 'checker' ? 0.25 : 0.2 }); break;
+    case 'tile': m = new THREE.MeshStandardMaterial({ map: tileTex(arg), roughness: arg.startsWith('floor') || arg === 'checker' ? 0.55 : 0.5 }); break;
     case 'paper': m = new THREE.MeshStandardMaterial({ map: wallpaperTex(arg), roughness: 0.75 }); break;
     default: throw new Error('нет материала ' + key);
   }
@@ -440,74 +487,84 @@ export function fm(key) {
   return m;
 }
 
-// Ковёр с узором и каймой
+// Ковёр: однотонный низкий ворс с тонкой каймой
 function rugTex(color) {
   return tex('rug:' + color, 256, 1, (g, S) => {
+    const r = rng('rug' + color);
     g.fillStyle = color;
     g.fillRect(0, 0, S, S);
-    g.strokeStyle = 'rgba(255,245,220,0.8)';
-    g.lineWidth = 6;
-    g.strokeRect(14, 14, S - 28, S - 28);
-    g.lineWidth = 2;
-    g.strokeRect(28, 28, S - 56, S - 56);
-    g.fillStyle = 'rgba(255,240,200,0.35)';
-    g.translate(S / 2, S / 2);
-    for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.ellipse(0, -52, 16, 42, 0, 0, Math.PI * 2); g.fill(); }
-    g.beginPath(); g.arc(0, 0, 18, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 4000; i++) { // ворс
+      g.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+      g.fillRect(r.next() * S, r.next() * S, 1.5, 1.5);
+    }
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = 3;
+    g.strokeRect(10, 10, S - 20, S - 20);
   });
 }
 
-// Складки штор: вертикальные тени
+// Краска стен: ровный цвет с едва заметной фактурой
+function paintTex(hex) {
+  return tex('paint:' + hex, 256, 1.2, (g, S) => {
+    const r = rng('paint' + hex);
+    g.fillStyle = hex;
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 3000; i++) {
+      g.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.025)';
+      g.fillRect(r.next() * S, r.next() * S, 2, 2);
+    }
+  });
+}
+
+// Складки штор: мягкие вертикальные тени (лён)
 function curtainTex(color) {
   return tex('curtain:' + color, 128, 0.5, (g, S) => {
     g.fillStyle = color;
     g.fillRect(0, 0, S, S);
     for (let x = 0; x < S; x += 16) {
       const grd = g.createLinearGradient(x, 0, x + 16, 0);
-      grd.addColorStop(0, 'rgba(0,0,0,0.30)');
-      grd.addColorStop(0.5, 'rgba(255,255,255,0.14)');
-      grd.addColorStop(1, 'rgba(0,0,0,0.30)');
+      grd.addColorStop(0, 'rgba(0,0,0,0.12)');
+      grd.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+      grd.addColorStop(1, 'rgba(0,0,0,0.12)');
       g.fillStyle = grd;
       g.fillRect(x, 0, 16, S);
     }
   });
 }
 
-// Картина: случайный «пейзаж» — небо, вода, силуэт города
+// Картина: геометрическая абстракция (круги, полосы, плоскости) в приглушённой гамме.
+// Семян немного (apartment3d берёт seed по модулю), поэтому кэш картин ограничен.
 function paintingTex(seed) {
   return tex('painting:' + seed, 256, 1, (g, S) => {
     const r = rng('paint' + seed);
     const kind = r.int(0, 2);
-    if (kind === 0) { // лагуна на закате
-      const sky = g.createLinearGradient(0, 0, 0, S * 0.6);
-      sky.addColorStop(0, r.pick(['#3e5c8a', '#6a4c7a', '#d98a5a']));
-      sky.addColorStop(1, '#f6d9a0');
-      g.fillStyle = sky; g.fillRect(0, 0, S, S * 0.6);
-      g.fillStyle = '#2d4a54'; g.fillRect(0, S * 0.6, S, S * 0.4);
-      g.fillStyle = 'rgba(246,217,160,0.5)';
-      for (let i = 0; i < 20; i++) g.fillRect(r.next() * S, S * 0.62 + r.next() * S * 0.36, 20 + r.next() * 40, 2);
-      g.fillStyle = '#21283a';
-      for (let x = 0; x < S; x += 14) g.fillRect(x, S * 0.6 - 10 - r.next() * 26, 14, 40);
-      g.beginPath(); g.arc(S * 0.62, S * 0.6 - 18, 18, Math.PI, 0); g.fill();
-    } else if (kind === 1) { // абстракция
-      g.fillStyle = r.pick(['#efe3cc', '#dfe6e2', '#e9d5cf']);
-      g.fillRect(0, 0, S, S);
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle = r.pick(['#8e2f2b', '#d9a64c', '#2c5da3', '#4a7a5a', '#222']);
-        g.globalAlpha = 0.75;
-        g.fillRect(r.next() * S * 0.7, r.next() * S * 0.7, 40 + r.next() * 100, 30 + r.next() * 90);
+    const ink = ['#1f2a33', '#c9a46a', '#5f7a86', '#22a3b8', '#d9d4cc', '#8a8f94', '#b85c38'];
+    g.fillStyle = r.pick(['#ecebe7', '#e3e6e8', '#1d232b', '#f2efe9']);
+    g.fillRect(0, 0, S, S);
+    g.globalAlpha = 0.85;
+    if (kind === 0) { // круги
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = r.pick(ink);
+        g.beginPath();
+        g.arc(S * (0.25 + r.next() * 0.5), S * (0.25 + r.next() * 0.5), S * (0.12 + r.next() * 0.22), 0, Math.PI * 2);
+        g.fill();
+      }
+    } else if (kind === 1) { // полосы
+      for (let i = 0; i < 5; i++) {
+        g.fillStyle = r.pick(ink);
+        g.fillRect(0, r.next() * S, S, 6 + r.next() * 40);
+      }
+    } else { // плоскости и голубая линия
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = r.pick(ink);
+        g.fillRect(r.next() * S * 0.6, r.next() * S * 0.6, 40 + r.next() * 120, 40 + r.next() * 120);
       }
       g.globalAlpha = 1;
-    } else { // натюрморт: ваза и цветы
-      g.fillStyle = r.pick(['#3a4a3a', '#4a3a3a', '#2f3b4a']);
-      g.fillRect(0, 0, S, S);
-      g.fillStyle = '#d9b36a';
-      g.beginPath(); g.ellipse(S / 2, S * 0.74, 40, 56, 0, 0, Math.PI * 2); g.fill();
-      for (let i = 0; i < 9; i++) {
-        g.fillStyle = r.pick(['#d4545c', '#f3d27a', '#f0f0e8', '#c46fa0']);
-        g.beginPath(); g.arc(S / 2 + (r.next() - 0.5) * 100, S * 0.4 + (r.next() - 0.5) * 60, 14 + r.next() * 10, 0, Math.PI * 2); g.fill();
-      }
+      g.strokeStyle = '#22a3b8';
+      g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, S * r.next()); g.lineTo(S, S * r.next()); g.stroke();
     }
+    g.globalAlpha = 1;
   });
 }
 
@@ -516,9 +573,10 @@ function paintingTex(seed) {
 export function splitWallMaterial(upperKey, lowerTile, splitY, borderHex = '#b4a58a') {
   const key = `split:${upperKey}:${lowerTile}:${splitY}`;
   if (cache.has('m:' + key)) return cache.get('m:' + key);
-  const upper = upperKey.startsWith('tile:') ? tileTex(upperKey.slice(5)) : wallpaperTex(upperKey);
+  const upper = upperKey.startsWith('tile:') ? tileTex(upperKey.slice(5))
+    : upperKey.startsWith('paint:') ? paintTex(upperKey.slice(6)) : wallpaperTex(upperKey);
   const lower = tileTex(lowerTile);
-  const m = new THREE.MeshStandardMaterial({ map: upper, roughness: 0.5 });
+  const m = new THREE.MeshStandardMaterial({ map: upper, roughness: 0.75 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.lowerMap = { value: lower };
     shader.uniforms.uSplit = { value: splitY };

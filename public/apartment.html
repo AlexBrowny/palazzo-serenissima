@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Квартира</title>
+  <meta name="theme-color" content="#06080c">
+  <script src="js/theme.js"></script>
+  <link rel="preload" href="fonts/manrope/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,6 +20,7 @@
         <nav class="crumbs"><a href="/" data-i18n="navHouse">Дом</a><span> › </span><a id="floorLink" href="/"></a></nav>
         <h1 class="aptTitle" id="aptTitle"></h1>
         <p class="aptSub" id="aptSub"></p>
+        <div class="priceTag" id="priceTag" hidden><b></b><span></span></div>
         <dl class="facts" id="facts"></dl>
         <div class="pager">
           <a class="btn" id="prevFlat" href="#"></a>
@@ -44,6 +50,11 @@
     <section class="stage">
       <div class="stageBar">
         <div id="message" class="message" role="status" aria-live="polite"></div>
+        <div class="viewToggle" id="aptView" role="group" aria-label="2D / 3D">
+          <button type="button" data-aptview="only2d">2D</button>
+          <button type="button" data-aptview="only3d">3D</button>
+          <button type="button" data-aptview="split">2D + 3D</button>
+        </div>
       </div>
       <div class="views split" id="views">
         <div class="canvasWrap"><canvas id="plan2d" data-i18n-aria="ariaPlan"></canvas></div>
@@ -58,12 +69,13 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three/build/three.module.js",
-        "three/addons/": "/vendor/three/examples/jsm/"
+        "three": "/vendor/three-0.170.0/build/three.module.js",
+        "three/addons/": "/vendor/three-0.170.0/examples/jsm/"
       }
     }
   </script>
   <script src="js/i18n.js"></script>
+  <script src="js/quality-logic.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/rng.js"></script>
   <script src="js/geometry.js"></script>

@@ -3,7 +3,8 @@
 // «E — открыть дверь», плавное затемнение между этажами и высота пола под ногами (лестницы).
 // Плоскость плана: x, y в сантиметрах; сцена: x → X, y → Z, высота пола base (см) → Y.
 import * as THREE from 'three';
-import { M, newRenderer, disposeTree, applyEnvironment } from './common.js';
+import { M, disposeTree, applyEnvironment } from './common.js';
+import { createView } from './renderkit.js';
 
 export const HEIGHT_KEY = 'room-planner-height';
 const EYE_RATIO = 0.93; // глаза ≈ 93% роста
@@ -16,10 +17,14 @@ const SEE_ANGLE = 0.5; // cos угла обзора для «навёл и на�
 
 let els = null;
 let walkRenderer = null;
+let walkView = null;
 let run = null; // всё, что живёт только пока открыта прогулка
 let toastTimer = 0;
 
 // ---------- Рост пользователя ----------
+// Вид прогулки (рендерер со свечением): нужен туру для дня и ночи
+export const getView = () => walkView;
+
 export function readSavedHeight() {
   try {
     const v = Number(localStorage.getItem(HEIGHT_KEY));
@@ -178,9 +183,23 @@ export async function enter(opts) {
   }
   e.info.textContent = t('loading');
 
-  if (!walkRenderer) walkRenderer = newRenderer(e.canvas);
-  const scene = await opts.build();
-  applyEnvironment(walkRenderer, scene, 0.3);
+  // Без WebGL или при ошибке сборки сцены оверлей не должен залипнуть: убираем его и сообщаем
+  let scene;
+  try {
+    if (!walkView) {
+      walkView = createView(e.canvas, { bloom: 0.2 });
+      walkRenderer = walkView.renderer;
+    }
+    scene = await opts.build();
+    applyEnvironment(walkRenderer, scene, 0.22);
+  } catch (err) {
+    console.error(err);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    e.overlay.hidden = true;
+    document.documentElement.classList.remove('in3d');
+    if (opts.onClose) opts.onClose();
+    return fail('webglError');
+  }
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.05, 1500);
   camera.rotation.order = 'YXZ';
@@ -316,7 +335,7 @@ function frame(now) {
 
   run.camera.position.set(run.pos.x * M, (run.base + run.eye) * M, run.pos.y * M);
   run.camera.rotation.set(run.pitch, run.yaw, 0);
-  walkRenderer.render(run.scene, run.camera);
+  walkView.render(run.scene, run.camera, true);
   run.raf = requestAnimationFrame(frame);
 }
 
@@ -324,7 +343,7 @@ function resize() {
   if (!run) return;
   const w = els.overlay.clientWidth || window.innerWidth;
   const h = els.overlay.clientHeight || window.innerHeight;
-  walkRenderer.setSize(w, h, false);
+  walkView.setSize(w, h);
   run.camera.aspect = w / h;
   run.camera.updateProjectionMatrix();
 }

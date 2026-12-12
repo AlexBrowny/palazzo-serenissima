@@ -321,10 +321,13 @@
     save();
     render();
   });
+  document.addEventListener('themechange', () => planner.draw());
+  if (document.fonts) document.fonts.ready.then(() => planner.draw());
 
   document.addEventListener('keydown', (e) => {
     if (document.documentElement.classList.contains('in3d')) return; // в 3D свои клавиши
     if (e.target.closest && e.target.closest('input, select, textarea')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+R — перезагрузка страницы, не поворот
     if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') { e.preventDefault(); rotateSelected(); }
     if (e.key === 'Delete') { e.preventDefault(); deleteSelected(); }
   });
@@ -336,5 +339,5 @@
       renderCatalog();
       fillItemDefaults();
     })
-    .catch(() => say(() => ({ kind: 'error', text: 'catalog error' })));
+    .catch(() => say(() => ({ kind: 'error', text: t('catalogError') })));
 })();

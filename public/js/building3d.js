@@ -1,13 +1,15 @@
-// Обзорный 3D-вид дома Palazzo Serenissima с орбитальной камерой, подсветкой этажа под курсором
-// и выбором квартир по числу комнат. Мир и фасад строятся в world3d.js.
+// Обзорный 3D-вид дома Aurora Residence: орбитальная камера, подсветка этажа под курсором,
+// выбор квартир по числу комнат «волной» по этажам, день и ночь, медленное вращение в простое.
+// Дом показывается сразу, без вступления.
+// Мир и фасад строятся в world3d.js. Рисует по запросу; цикл кадров крутится, только пока что-то движется.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { THREE, newRenderer } from './three/common.js';
-import { buildEnvironment, buildFacade } from './world3d.js';
+import { THREE, applyEnvironment } from './three/common.js';
+import { createView } from './three/renderkit.js';
+import { createDayNight } from './three/daynight.js';
+import { buildEnvironment, buildFacade, WINDOW_COLORS } from './world3d.js';
 
-const DARK = new THREE.Color(0x27374a);
-const WARM = new THREE.Color(0xf2cf86);
-const GOLD = new THREE.Color(0xffc94d);
-const DIM = new THREE.Color(0x1d2733);
+const IDLE_MS = 6000; // через сколько без действий дом начинает медленно вращаться
+const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createFacade(canvas, building, hooks = {}) {
   const P = building.plate;
@@ -19,55 +21,123 @@ export function createFacade(canvas, building, hooks = {}) {
   const cx = W / 2;
   const cz = D / 2;
 
-  const renderer = newRenderer(canvas);
-  renderer.shadowMap.enabled = false;
+  const view = createView(canvas, { shadows: true, bloom: 0.6, onChange: () => requestRender() });
+  const renderer = view.renderer;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xcfe0ee);
-  scene.fog = new THREE.Fog(0xdfe6e8, 200, 520);
-  const camera = new THREE.PerspectiveCamera(42, 1, 1, 1500);
+  scene.background = new THREE.Color(0xdde8f1);
+  scene.fog = new THREE.Fog(0xdae3eb, 260, 760);
+  applyEnvironment(renderer, scene, 0.55); // отражения в стекле фасада
+  const camera = new THREE.PerspectiveCamera(42, 1, 1, 2000);
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(cx, TOP * 0.42, cz);
   controls.minDistance = 25;
-  controls.maxDistance = 260;
+  controls.maxDistance = 300;
   controls.maxPolarAngle = Math.PI * 0.495;
+  controls.autoRotateSpeed = -0.35;
 
-  let queued = false;
-  const render = () => {
-    queued = false;
-    if (canvas.clientWidth > 0) renderer.render(scene, camera);
-  };
-  const requestRender = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(render);
-  };
-  controls.addEventListener('change', requestRender);
+  // ---------- Свет: небо и солнце с тенью вокруг дома ----------
+  const hemi = new THREE.HemisphereLight(0xf3f7ff, 0xb8bfc6, 1.3);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.7);
+  sun.position.set(cx - 70, 120, cz + 110);
+  sun.target.position.set(cx, 0, cz);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = -70; sc.right = 70; sc.top = 80; sc.bottom = -60; sc.near = 20; sc.far = 320;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
+  scene.add(sun, sun.target);
 
-  scene.add(new THREE.HemisphereLight(0xfff4e2, 0x9aa4ad, 1.35));
-  const sun = new THREE.DirectionalLight(0xfff0d2, 2.4);
-  sun.position.set(-70, 110, 120);
-  scene.add(sun);
   scene.add(buildEnvironment());
   const facade = buildFacade(building);
   scene.add(facade);
   const walls = facade.userData.walls;
   const instances = facade.userData.instances;
+  const glow = facade.userData.glow;
   const roof = facade.userData.roof;
 
-  // ---------- Выбор этажа ----------
-  const band = new THREE.Mesh(
-    new THREE.BoxGeometry(W + 1.4, FH, D + 1.4),
-    new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.3, depthWrite: false })
-  );
-  band.visible = false;
-  scene.add(band);
+  // ---------- Цикл кадров: только пока что-то анимируется ----------
+  let queued = false;
+  let looping = false;
+  let last = 0;
+  const tasks = new Set(); // (dt) => true, пока задача ещё идёт
+  // measure — кадр непрерывного цикла (идёт в замер FPS); рисование по запросу не считается
+  const render = (measure = false) => {
+    queued = false;
+    if (canvas.clientWidth > 0) view.render(scene, camera, measure === true);
+  };
+  const requestRender = () => {
+    if (queued || looping) return;
+    queued = true;
+    requestAnimationFrame(render);
+  };
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    for (const task of [...tasks]) if (!task(dt)) tasks.delete(task);
+    if (controls.autoRotate) controls.update();
+    render(true);
+    if (tasks.size || controls.autoRotate) requestAnimationFrame(frame);
+    else looping = false;
+  }
+  function animate(task) {
+    tasks.add(task);
+    if (!looping) {
+      looping = true;
+      last = performance.now();
+      requestAnimationFrame(frame);
+    }
+  }
+  controls.addEventListener('change', () => { if (!looping) requestRender(); });
 
+  // ---------- День и ночь ----------
+  const dayNight = createDayNight({ scene, hemi, sun, view });
+  function setTime(mode) {
+    if (dayNight.set(mode)) animate((dt) => dayNight.update(dt));
+    else requestRender();
+  }
+  // время сменили в другом месте страницы (клавиша N в прогулке) — догоняем без повторного сохранения
+  document.addEventListener('scenetimechange', (e) => {
+    if (e.detail === dayNight.mode) return;
+    if (dayNight.set(e.detail, { save: false, animate: false })) animate((dt) => dayNight.update(dt));
+    else requestRender();
+  });
+
+  // ---------- Подсветка этажа: светящаяся рамка, плавно переезжает ----------
+  const bandGroup = new THREE.Group();
+  const bandFill = new THREE.Mesh(
+    new THREE.BoxGeometry(W + 0.9, FH * 0.96, D + 0.9),
+    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.1, depthWrite: false })
+  );
+  const bandEdges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(bandFill.geometry),
+    new THREE.LineBasicMaterial({ color: new THREE.Color(0x22d3ee).multiplyScalar(2.2), toneMapped: false })
+  );
+  bandGroup.add(bandFill, bandEdges);
+  bandGroup.visible = false;
+  scene.add(bandGroup);
+  let bandTarget = null;
   function highlightFloor(n) {
-    band.visible = !!n;
-    if (n) band.position.set(cx, (n - 0.5) * FH, cz);
-    requestRender();
+    if (!n) {
+      bandGroup.visible = false;
+      bandTarget = null;
+      requestRender();
+      return;
+    }
+    const y = (n - 0.5) * FH;
+    if (!bandGroup.visible || reduced()) bandGroup.position.set(cx, y, cz);
+    bandGroup.visible = true;
+    bandTarget = y;
+    animate((dt) => {
+      if (bandTarget === null) return false;
+      const d = bandTarget - bandGroup.position.y;
+      bandGroup.position.y += d * Math.min(1, dt * 14);
+      return Math.abs(d) > 0.005;
+    });
   }
 
+  // ---------- Наведение и выбор этажа ----------
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   function floorAt(ev) {
@@ -88,12 +158,13 @@ export function createFacade(canvas, building, hooks = {}) {
     if (n !== hovered) {
       hovered = n;
       highlightFloor(n);
-      if (hooks.onHover) hooks.onHover(n, ev);
     }
+    if (hooks.onHover) hooks.onHover(n, ev);
     canvas.style.cursor = n ? 'pointer' : 'grab';
   });
   canvas.addEventListener('pointerleave', () => {
-    if (hovered) { hovered = null; highlightFloor(null); if (hooks.onHover) hooks.onHover(null); }
+    if (hovered) { hovered = null; highlightFloor(null); }
+    if (hooks.onHover) hooks.onHover(null);
   });
   canvas.addEventListener('pointerdown', (ev) => { down = { x: ev.clientX, y: ev.clientY }; });
   canvas.addEventListener('pointerup', (ev) => {
@@ -105,38 +176,93 @@ export function createFacade(canvas, building, hooks = {}) {
     if (n && hooks.onPick) hooks.onPick(n);
   });
 
-  // ---------- Подсветка по числу комнат ----------
+  // ---------- Подсветка по числу комнат: волной снизу вверх ----------
+  let filterRun = 0;
+  function colorFor(ins, rooms) {
+    if (!rooms) return ins.lit ? WINDOW_COLORS.lit : WINDOW_COLORS.dark;
+    return ins.flat.rooms === rooms ? WINDOW_COLORS.match : WINDOW_COLORS.dim;
+  }
   function setFilter(rooms) {
-    const touched = new Set();
-    for (const ins of instances) {
-      const match = rooms && ins.flat.rooms === rooms;
-      ins.mesh.setColorAt(ins.index, rooms ? (match ? GOLD : DIM) : (ins.lit ? WARM : DARK));
-      touched.add(ins.mesh);
+    const run = ++filterRun;
+    if (reduced()) {
+      for (const ins of instances) glow.setColorAt(ins.index, colorFor(ins, rooms));
+      glow.instanceColor.needsUpdate = true;
+      requestRender();
+      return;
     }
-    touched.forEach((m) => { m.instanceColor.needsUpdate = true; });
-    requestRender();
+    let t = 0;
+    let doneFloor = 0;
+    const STEP = 0.05; // секунд на этаж
+    animate((dt) => {
+      if (run !== filterRun) return false;
+      t += dt;
+      const upto = Math.min(N, Math.floor(t / STEP) + 1);
+      if (upto > doneFloor) {
+        for (const ins of instances) {
+          if (ins.flat.floor > doneFloor && ins.flat.floor <= upto) glow.setColorAt(ins.index, colorFor(ins, rooms));
+        }
+        glow.instanceColor.needsUpdate = true;
+        doneFloor = upto;
+      }
+      return doneFloor < N;
+    });
   }
 
-  // Начальный ракурс: с юго-запада; дом целиком в любом окне
+  // ---------- Камера: начальный ракурс с юго-запада ----------
   let userMoved = false;
-  controls.addEventListener('start', () => { userMoved = true; });
-  function fitCamera() {
+  let lastInput = performance.now();
+  // Панель слева закрывает часть сцены: центр кадра сдвигаем вправо, дом вписываем в свободную часть
+  let freeAspect = 1;
+  function fitPose() {
     const radius = 0.5 * Math.hypot(W, D, TOP + 26);
     const vfov = THREE.MathUtils.degToRad(camera.fov);
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 0.9;
-    const dir = new THREE.Vector3(-0.38, 0.18, 1).normalize();
-    controls.target.set(cx, TOP * 0.5, cz);
-    camera.position.copy(controls.target).addScaledVector(dir, dist);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * freeAspect);
+    const dist = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 1.08;
+    const dir = new THREE.Vector3(-0.38, 0.2, 1).normalize();
+    const target = new THREE.Vector3(cx, TOP * 0.5, cz);
+    return { target, pos: target.clone().addScaledVector(dir, dist), dist };
+  }
+  function fitCamera() {
+    const p = fitPose();
+    controls.target.copy(p.target);
+    camera.position.copy(p.pos);
     controls.update();
   }
+
+  // ---------- Медленное вращение, пока никто не трогает ----------
+  function touch() {
+    lastInput = performance.now();
+    if (controls.autoRotate) controls.autoRotate = false;
+  }
+  controls.addEventListener('start', () => { userMoved = true; touch(); });
+  canvas.addEventListener('pointermove', touch);
+  canvas.addEventListener('wheel', touch, { passive: true });
+  let visible = true;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
+  const inTour = () => document.documentElement.classList.contains('in3d');
+  setInterval(() => {
+    if (inTour()) { controls.autoRotate = false; return; } // под прогулкой дом не крутим
+    if (reduced() || document.hidden || !visible || controls.autoRotate) return;
+    if (performance.now() - lastInput > IDLE_MS) {
+      controls.autoRotate = true;
+      animate(() => controls.autoRotate && !document.hidden && visible && !inTour());
+    }
+  }, 1000);
 
   function resize() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    view.setSize(w, h);
     camera.aspect = w / h;
+    const panel = hooks.panelWidth ? hooks.panelWidth() : 0;
+    if (panel > 0 && panel < w * 0.6) {
+      camera.setViewOffset(w, h, -panel / 2, 0, w, h);
+      freeAspect = (w - panel) / h;
+    } else {
+      camera.clearViewOffset();
+      freeAspect = w / h;
+    }
     camera.updateProjectionMatrix();
     if (!userMoved) fitCamera();
     requestRender();
@@ -144,5 +270,8 @@ export function createFacade(canvas, building, hooks = {}) {
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  return { setFilter, highlightFloor, render: requestRender, renderer, scene, camera, controls, TOP };
+  return {
+    setFilter, highlightFloor, render: requestRender, renderer, view, scene, camera, controls, TOP,
+    setTime, get time() { return dayNight.mode; },
+  };
 }

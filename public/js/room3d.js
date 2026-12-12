@@ -2,9 +2,10 @@
 // Общие части (рендерер, модели, мебель, прогулка) — в js/three/.
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  THREE, M, ready, newRenderer, disposeTree, woodTexture, makeFurniture, placeFurniture,
+  THREE, M, ready, disposeTree, woodTexture, makeFurniture, placeFurniture,
 } from './three/common.js';
 import * as walker from './three/walker.js';
+import { createView } from './three/renderkit.js';
 
 const VIEW_KEY = 'room-planner-view';
 
@@ -101,7 +102,8 @@ const preview = {
 
 function initPreview() {
   try {
-    preview.renderer = newRenderer(previewCanvas);
+    preview.view = createView(previewCanvas, { bloom: 0.25, onChange: () => preview.visible && preview.view.render(preview.scene, preview.camera) });
+    preview.renderer = preview.view.renderer;
   } catch (e) {
     return false; // WebGL недоступен — остаётся только 2D
   }
@@ -192,14 +194,14 @@ function syncPreview() {
 }
 
 function renderPreview() {
-  if (preview.visible && previewCanvas.clientWidth > 0) preview.renderer.render(preview.scene, preview.camera);
+  if (preview.visible && previewCanvas.clientWidth > 0) preview.view.render(preview.scene, preview.camera);
 }
 
 function resizePreview() {
   const w = previewCanvas.clientWidth;
   const h = previewCanvas.clientHeight;
   if (!w || !h) return;
-  preview.renderer.setSize(w, h, false);
+  preview.view.setSize(w, h);
   preview.camera.aspect = w / h;
   preview.camera.updateProjectionMatrix();
   // пока пользователь сам не повернул камеру, подстраиваем её под новую форму окна

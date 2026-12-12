@@ -2,7 +2,7 @@
 // Координаты — на плане этажа, в сантиметрах; сцена — в метрах (1 см = 0.01), y — высота.
 // Уровень n лежит на высоте (n − 1) · 3,3 м: паркинг n = 0 (−3,3 м), лобби n = 1, жилые 2…16, крыша 17.
 import { THREE, M } from './three/common.js';
-import * as V from './three/venetian.js';
+import * as V from './three/hitech.js';
 import { fm } from './three/materials.js';
 
 export const FH = 330; // высота этажа, см
@@ -52,6 +52,19 @@ export const liftAt = (pos) => LIFTS.findIndex((l) => pos.x > l.x0 && pos.x < l.
 
 const rect = (x, y, w, l) => ({ x, y, w, l });
 
+// Препятствия лестницы на уровне n (координаты плана этажа, см):
+// перегородка между маршами — нельзя перешагнуть с марша на марш посреди пролёта;
+// на паркинге (0) нижнего марша нет — нельзя пройти под верхним маршем;
+// на крыше (17) верхнего марша нет — над нижним маршем пустота.
+// Заглушки кончаются за 50 см до дальней площадки: там уровень уже переключился на соседний.
+export function stairBlockers(n) {
+  const span = FLIGHT.farStart - FLIGHT.entryEnd - 50;
+  const out = [rect(FLIGHT.leftX[1], FLIGHT.entryEnd, FLIGHT.rightX[0] - FLIGHT.leftX[1], FLIGHT.farStart - FLIGHT.entryEnd)];
+  if (n === LEVEL_MIN) out.push(rect(FLIGHT.rightX[0], FLIGHT.entryEnd, FLIGHT.rightX[1] - FLIGHT.rightX[0], span));
+  if (n === LEVEL_MAX) out.push(rect(FLIGHT.leftX[0], FLIGHT.entryEnd, FLIGHT.leftX[1] - FLIGHT.leftX[0], span));
+  return out;
+}
+
 // Профиль марша: пилообразный клин; run — вдоль марша, дальше вращаем в плане
 function flightGeometry(steps, tread, rise, width) {
   const s = new THREE.Shape();
@@ -66,23 +79,33 @@ function flightGeometry(steps, tread, rise, width) {
   return new THREE.ExtrudeGeometry(s, { depth: width, bevelEnabled: false });
 }
 
-// Табло над дверью кабины: номер уровня
-function displayTexture(label) {
+// Табло лифта: номер уровня и стрелка движения голубым на чёрном стекле.
+// Одна текстура на ядро: её видно и в кабине, и над дверями в холле; set() перерисовывает на лету.
+function makeDisplay(label) {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 64;
   const g = c.getContext('2d');
-  g.fillStyle = '#10151a';
-  g.fillRect(0, 0, 128, 64);
-  g.fillStyle = '#ff6b3d';
-  g.font = 'bold 44px monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(label, 64, 34);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const draw = (text, dir) => {
+    g.fillStyle = '#05080b';
+    g.fillRect(0, 0, 128, 64);
+    g.fillStyle = '#22d3ee';
+    g.font = '800 40px Manrope, "Segoe UI", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, dir ? 74 : 64, 35);
+    if (dir) g.fillText(dir > 0 ? '▲' : '▼', 30, 33);
+    tex.needsUpdate = true;
+  };
+  draw(label, 0);
+  // табло светится: цвет выше 1, чтобы его подхватил bloom
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6) });
+  return { mat, set: draw, dispose: () => { tex.dispose(); mat.dispose(); } };
 }
+
+const DOOR_TIME = 0.6; // секунд на открытие или закрытие дверей лифта
 
 // Ядро на уровне n. Возвращает { group, obstacles, stairDoor }.
 // group расположена в координатах плана этажа с началом на полу уровня n.
@@ -90,10 +113,10 @@ export function buildCore(n, opts = {}) {
   const group = new THREE.Group();
   const H = (opts.ceiling || 300) * M;
   const obstacles = [];
-  const marble = V.material('marble');
-  const crema = V.material('wall:crema');
-  const steel = fm('steel');
-  const brass = V.material('brass');
+  const marble = V.material('graphiteStone'); // стена ядра со стороны коридора и лобби
+  const crema = V.material('concrete'); // стены лестничной клетки
+  const steel = V.material('brushedSteel');
+  const brass = V.material('blackMetal'); // перила и рамы
 
   // ---- северная стена ядра: три проёма (два лифта и лестница) ----
   const doorsX = [LIFTS[0].cx, LIFTS[1].cx, FLIGHT.door];
@@ -105,7 +128,7 @@ export function buildCore(n, opts = {}) {
   for (const op of ops) {
     if (!op.frame) continue;
     const fg = V.frameGeometry(op.frame, (WALL_T + 6) * M);
-    const fm2 = new THREE.Mesh(fg, V.material('brass'));
+    const fm2 = new THREE.Mesh(fg, steel);
     V.placeOnWall(fm2, 'x', CORE.x0, WALL_Y - 3, WALL_T + 6);
     group.add(fm2);
   }
@@ -117,20 +140,22 @@ export function buildCore(n, opts = {}) {
   }
   obstacles.push(rect(cur, WALL_Y, CORE.x1 - cur, WALL_T));
 
-  // ---- лифты: открытая кабина (0) и закрытая (1) ----
+  // ---- лифты: рабочая кабина (0) с раздвижными дверями и закрытая (1) ----
+  const display = makeDisplay(levelName(n));
+  const lifts = [];
   LIFTS.forEach((lift, i) => {
     const w = (lift.x1 - lift.x0) * M;
     const d = (lift.y1 - lift.y0) * M;
     const cab = new THREE.Group();
     cab.position.set(((lift.x0 + lift.x1) / 2) * M, 0, ((lift.y0 + lift.y1) / 2) * M);
-    const panelMat = fm('wood:walnut');
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), fm('stone:#8c8a85'));
+    const panelMat = steel;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), V.material('graphiteStone'));
     floor.position.y = 0.0;
     cab.add(floor);
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), V.material('plaster'));
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), V.material('blackMetal'));
     ceil.position.y = 2.4;
     cab.add(ceil);
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.4), new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.015, d - 0.3), V.material('led:white')); // светящийся потолок
     lamp.position.y = 2.37;
     cab.add(lamp);
     for (const [sx, sz, ww, dd, mat] of [[0, d / 2 - 0.02, w, 0.04, fm('mirror')], [-w / 2 + 0.02, 0, 0.04, d, panelMat], [w / 2 - 0.02, 0, 0.04, d, panelMat]]) {
@@ -145,15 +170,15 @@ export function buildCore(n, opts = {}) {
       const pnl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.16), steel);
       pnl.position.set(w / 2 - 0.05, 1.2, -d / 2 + 0.35);
       cab.add(pnl);
-      for (let r = 0; r < 6; r++) {
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffe9b0, emissive: 0xffc860, emissiveIntensity: r === 0 ? 1 : 0.2 }));
+      for (let r = 0; r < 6; r++) { // кнопки с голубой подсветкой
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.035, 0.035), r === 0 ? V.material('led:cyan') : V.material('blackMetal'));
         b.position.set(w / 2 - 0.07, 1.0 + r * 0.07, -d / 2 + 0.35);
         cab.add(b);
       }
-      const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: displayTexture(levelName(n)) }));
+      const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), display.mat);
       disp.position.set(0, 2.15, -d / 2 + 0.02);
       cab.add(disp);
-      const light = new THREE.PointLight(0xfff0d8, 3, 5, 2);
+      const light = new THREE.PointLight(0xf2f6ff, 3, 5, 2);
       light.position.set(0, 2.2, 0);
       cab.add(light);
     }
@@ -162,21 +187,32 @@ export function buildCore(n, opts = {}) {
     obstacles.push(rect(lift.x0, lift.y1 - 8, lift.x1 - lift.x0, 8));
     obstacles.push(rect(lift.x0 - 8, lift.y0, 8, lift.y1 - lift.y0));
     obstacles.push(rect(lift.x1, lift.y0, 8, lift.y1 - lift.y0));
-    // створки: открыты у рабочего лифта, закрыты у второго
+    // створки разъезжаются в карманы стены; у рабочего лифта двери управляются (setLiftDoor),
+    // второй лифт всегда закрыт
     const leafW = 0.45;
+    const leaves = [];
     for (const side of [-1, 1]) {
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, 2.15, 0.04), steel);
-      const closedX = side * (leafW / 2);
-      leaf.position.set(lift.cx * M + (i === 0 ? side * (0.45 + leafW / 2 + 0.02) : closedX), 1.075, (WALL_Y + WALL_T / 2) * M);
+      leaf.position.set(lift.cx * M + side * (leafW / 2), 1.075, (WALL_Y + WALL_T / 2) * M);
       group.add(leaf);
+      leaves.push({ mesh: leaf, closed: lift.cx * M + side * (leafW / 2), open: lift.cx * M + side * (0.45 + leafW / 2 + 0.02) });
     }
-    if (i === 1) obstacles.push(rect(lift.cx - 45, WALL_Y, 90, WALL_T));
+    // табло над дверью в холле
+    const hallDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), display.mat);
+    hallDisp.position.set(lift.cx * M, 2.32, (WALL_Y - 4) * M);
+    hallDisp.rotation.y = Math.PI;
+    group.add(hallDisp);
+    const startOpen = i === 0 && opts.liftOpen !== false;
+    const state = { leaves, t: startOpen ? 1 : 0, target: startOpen ? 1 : 0, block: rect(lift.cx - 45, WALL_Y, 90, WALL_T) };
+    for (const l of leaves) l.mesh.position.x = l.closed + (l.open - l.closed) * state.t;
+    if (!startOpen) obstacles.push(state.block);
+    lifts.push(state);
   });
 
   // ---- лестничная клетка ----
   const sx0 = SHAFT.x0 * M;
   const sw = (SHAFT.x1 - SHAFT.x0) * M;
-  const shaftMat = V.material('wall:crema');
+  const shaftMat = V.material('concrete');
   const lowK = Math.max(LEVEL_MIN, n - 2);
   const highK = Math.min(LEVEL_MAX, n + 2);
   const yLow = (levelCm(lowK) - levelCm(n)) * M - 0.5;
@@ -191,6 +227,7 @@ export function buildCore(n, opts = {}) {
   tallBox((SHAFT.x1 - 6) * M, ((WALL_Y + SHAFT.y1) / 2) * M, 0.12, (SHAFT.y1 - WALL_Y) * M, shaftMat); // восток
   tallBox(((SHAFT.x0 + SHAFT.x1) / 2) * M, (SHAFT.y1 - 7) * M, sw, 0.15, shaftMat); // юг
   obstacles.push(rect(SHAFT.x0, WALL_Y, 12, SHAFT.y1 - WALL_Y), rect(SHAFT.x1 - 12, WALL_Y, 12, SHAFT.y1 - WALL_Y), rect(SHAFT.x0, SHAFT.y1 - 15, SHAFT.x1 - SHAFT.x0, 15));
+  obstacles.push(...stairBlockers(n));
 
   // северная стена клетки по высоте: плита с дверью на каждом из видимых уровней
   {
@@ -212,7 +249,7 @@ export function buildCore(n, opts = {}) {
     // закрытые двери других уровней
     for (let k = lowK; k <= highK; k++) {
       if (k === n) continue;
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.04), fm('doorLeaf'));
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.1, 0.04), fm('doorDark'));
       leaf.position.set(FLIGHT.door * M, (levelCm(k) - levelCm(n)) * M + 1.05, (WALL_Y + WALL_T - 3) * M);
       group.add(leaf);
     }
@@ -221,7 +258,7 @@ export function buildCore(n, opts = {}) {
   // марши и площадки для уровней вокруг n
   const tread = 0.27;
   const steps = 10;
-  const stone = V.material('marble');
+  const stone = V.material('graphiteStone');
   for (let k = lowK; k <= highK; k++) {
     const y = (levelCm(k) - levelCm(n)) * M;
     // входная площадка
@@ -257,7 +294,7 @@ export function buildCore(n, opts = {}) {
   }
   // потолок клетки над верхним уровнем
   if (opts.capShaft) {
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.2, (SHAFT.y1 - WALL_Y) * M), V.material('plaster'));
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.2, (SHAFT.y1 - WALL_Y) * M), V.material('ceilingWhite'));
     cap.position.set(sx0 + sw / 2, H + 0.1 + (levelCm(highK) - levelCm(n)) * M, ((WALL_Y + SHAFT.y1) / 2) * M);
     group.add(cap);
   }
@@ -273,7 +310,7 @@ export function buildCore(n, opts = {}) {
   const hinge = FLIGHT.door - 45;
   const pivot = new THREE.Group();
   pivot.position.set(hinge * M, 0, (WALL_Y + WALL_T / 2) * M);
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.89, 2.1, 0.04), fm('doorLeaf'));
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.89, 2.1, 0.04), fm('doorDark'));
   leaf.position.set(0.445, 1.06, 0);
   pivot.add(leaf);
   for (const face of [-1, 1]) {
@@ -292,7 +329,31 @@ export function buildCore(n, opts = {}) {
     center: { x: FLIGHT.door, y: WALL_Y + WALL_T / 2 },
   };
   obstacles.push(stairDoor.block);
-  return { group, obstacles, stairDoor };
+  return { group, obstacles, stairDoor, lifts, display };
+}
+
+// Двери рабочего лифта: открыть или закрыть (анимацию ведёт updateLifts). Закрытая дверь — препятствие.
+export function setLiftDoor(core, i, open, obstacles) {
+  const st = core.lifts[i];
+  if (!st) return;
+  st.target = open ? 1 : 0;
+  const k = obstacles.indexOf(st.block);
+  if (open && k >= 0) obstacles.splice(k, 1);
+  if (!open && k < 0) obstacles.push(st.block);
+}
+
+// Шаг анимации дверей лифтов; true — что-то ещё движется
+export function updateLifts(core, dt) {
+  let moving = false;
+  for (const st of core.lifts) {
+    if (st.t === st.target) continue;
+    const step = dt / DOOR_TIME;
+    st.t = st.target > st.t ? Math.min(st.target, st.t + step) : Math.max(st.target, st.t - step);
+    const e = st.t * st.t * (3 - 2 * st.t);
+    for (const l of st.leaves) l.mesh.position.x = l.closed + (l.open - l.closed) * e;
+    moving = true;
+  }
+  return moving;
 }
 
 // Створка двери на лестницу: анимация и препятствие

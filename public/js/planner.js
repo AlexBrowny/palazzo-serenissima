@@ -7,18 +7,25 @@ function createPlanner(canvas, hooks) {
   let view = { scale: 1, ox: 0, oy: 0, w: 0, h: 0 };
   let drag = null; // { id, dx, dy, fx, fy } — fx, fy дробные, для плавного движения
 
-  const COLORS = {
-    floor: '#fbfaf7',
-    wall: '#4a4038',
-    grid: '#ece6dc',
-    label: '#7a726a',
-    item: '#e3cfae',
-    itemStroke: '#8a6a45',
-    bad: 'rgba(211, 58, 58, 0.35)',
-    badStroke: '#d33a3a',
-    selected: '#2f6fdf',
-    text: '#2b2723',
-  };
+  // Цвета берутся из темы сайта при каждой отрисовке (тёмная или светлая)
+  const FONT = '"Manrope", "Segoe UI", system-ui, sans-serif';
+  let COLORS = null;
+  function colors() {
+    const p = window.UITheme.tokens('--plan-');
+    const ui = window.UITheme.tokens('--');
+    return {
+      floor: p['room-hall'],
+      wall: p.wall,
+      grid: p.grid,
+      label: p.dim,
+      item: p['room-living'],
+      itemStroke: p['furn-stroke'],
+      bad: 'rgba(251, 113, 133, 0.28)',
+      badStroke: ui.danger,
+      selected: ui.accent,
+      text: p.label,
+    };
+  }
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -54,6 +61,7 @@ function createPlanner(canvas, hooks) {
     const { room } = v;
     ctx.clearRect(0, 0, view.w, view.h);
     if (!room) return;
+    COLORS = colors();
     layout(room);
 
     // Пол
@@ -85,7 +93,7 @@ function createPlanner(canvas, hooks) {
 
     // Размеры комнаты
     ctx.fillStyle = COLORS.label;
-    ctx.font = '12px system-ui, sans-serif';
+    ctx.font = `700 11px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText(`${room.width} ${t('cm')}`, view.ox + px(room.width) / 2, view.oy - 8);
@@ -130,11 +138,11 @@ function createPlanner(canvas, hooks) {
       ctx.fillStyle = COLORS.text;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `600 ${fs}px system-ui, sans-serif`;
+      ctx.font = `700 ${fs}px ${FONT}`;
       const twoLines = h > fs * 2.6;
       ctx.fillText(name, x + w / 2, y + h / 2 - (twoLines ? fs * 0.6 : 0));
       if (twoLines) {
-        ctx.font = `${fs - 1}px system-ui, sans-serif`;
+        ctx.font = `500 ${fs - 1}px ${FONT}`;
         ctx.fillText(size, x + w / 2, y + h / 2 + fs * 0.7);
       }
       ctx.restore();

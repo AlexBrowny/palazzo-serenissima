@@ -4,15 +4,21 @@ const path = require('path');
 const Building = require('./public/js/building.js');
 const Furnish = require('./public/js/furnish.js');
 const Sales = require('./sales.js');
+const Bookings = require('./bookings.js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CATALOG = path.join(__dirname, 'catalog.json');
 const APARTMENTS = path.join(__dirname, 'apartments.json');
+// Заявки на показ пишет MCP-сервер; путь можно переопределить (тесты)
+const BOOKINGS = process.env.BOOKING_FILE || path.join(__dirname, 'booking.json');
 
 app.use(express.static(path.join(__dirname, 'public')));
 // Three.js из локального node_modules: без CDN и интернета
-app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three')));
+// Адрес с номером версии: браузер не возьмёт из кэша чужой three.js с тем же путём
+// (например, от другого проекта на этом же localhost:3000). Страницы ссылаются на него в importmap.
+const THREE_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules', 'three', 'package.json'), 'utf8')).version;
+app.use(`/vendor/three-${THREE_VERSION}`, express.static(path.join(__dirname, 'node_modules', 'three')));
 
 // Дом и парковка считаются один раз при старте: планировки зависят только от building.json
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'building.json'), 'utf8'));
@@ -63,9 +69,11 @@ app.get('/api/catalog', (req, res) => {
 });
 
 // Сводка: этажи и квартиры без полных планировок
+// Балконы-консоли считаются один раз: они зависят только от планировок
+const balconies = Building.balconies(building);
 app.get('/api/building', (req, res) => {
   const summary = building.summary();
-  res.json({ ...summary, flats: summary.flats.map(withSale) });
+  res.json({ ...summary, flats: summary.flats.map(withSale), balconies });
 });
 
 // Список квартир из apartments.json: номер, площадь, этаж, цена в сумах, статус
@@ -109,6 +117,20 @@ app.get('/api/parking', (req, res) => {
     parkingCache.set(variant, variant === 0 ? parking : Building.buildParking(config, variant));
   }
   res.json(parkingCache.get(variant));
+});
+
+// Заявки на показ (имена и телефоны клиентов): только с этого компьютера, файл читается при каждом запросе
+app.get('/api/bookings', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!Bookings.isLocalAddress(req.socket.remoteAddress)) {
+    return res.status(403).json({ error: 'bookings are available only on the computer running the site' });
+  }
+  try {
+    res.json(Bookings.readBookings(BOOKINGS));
+  } catch (e) {
+    console.error(`/api/bookings: ${e.message}`);
+    res.status(500).json({ error: 'booking.json read error' });
+  }
 });
 
 if (require.main === module) {

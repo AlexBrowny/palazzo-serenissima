@@ -1,13 +1,17 @@
 // Тур по дому: единый мир от подземного паркинга до крыши. Можно зайти в квартиру, открыть двери,
 // переставить мебель, спуститься и подняться на лифте или по лестнице, выйти на крышу.
 // Координаты везде — на плане этажа (см); у каждого уровня n высота пола (n − 1) · 3,3 м.
-import { THREE, disposeTree } from './three/common.js';
+import { THREE, disposeTree, fontsReady } from './three/common.js';
+import { createDayNight } from './three/daynight.js';
 import * as walker from './three/walker.js';
 import { buildEnvironment, buildFacade, arcadeOpenings } from './world3d.js';
 import { buildLevel, pointToFloor, rectToFloor, setFurnitureObstacles } from './levels3d.js';
 import { levelCm, levelName, stairHeight, inShaft, liftAt, LIFTS, FH, LEVEL_MIN, LEVEL_MAX } from './core3d.js';
 
 const POOL = 14; // одновременно горящих ламп: число ламп постоянно, чтобы не перекомпилировать шейдеры
+const SENSOR_IDLE = 0.35; // яркость лампы с датчиком, когда рядом никого нет
+const SENSOR_RANGE = 6; // м: ближе этого лампа разгорается полностью
+const DOOR_MS = 650; // закрытие и открытие дверей лифта
 const FURN_KEY = 'apt-furnished';
 let touring = false;
 
@@ -16,6 +20,14 @@ const json = (url) => fetch(url).then((r) => {
   return r.json();
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Ошибка входа в тур: оверлей уже скрыт, поэтому пишем в строку сообщений страницы (или в окно)
+function report(text) {
+  const el = document.getElementById('message');
+  if (!el) { window.alert(text); return; }
+  el.className = 'message error';
+  el.textContent = text;
+}
 
 // Забрать из группы все лампы и общий свет: вместо них светит небольшой пул ламп рядом с игроком
 function harvestLights(group) {
@@ -26,7 +38,9 @@ function harvestLights(group) {
     if (o.isPointLight) {
       const p = new THREE.Vector3();
       o.getWorldPosition(p);
-      spots.push({ p, color: o.color.getHex(), intensity: o.intensity, distance: o.distance });
+      // sensor — лампа общей зоны: днём и вдали горит вполсилы, рядом с человеком разгорается
+      const sensor = !!o.userData.sensor;
+      spots.push({ p, color: o.color.getHex(), intensity: o.intensity, distance: o.distance, sensor, k: sensor ? SENSOR_IDLE : 1 });
       kill.push(o);
     } else if (o.isHemisphereLight || o.isAmbientLight) kill.push(o);
   });
@@ -40,7 +54,7 @@ export async function startTour(opts = {}) {
   touring = true;
   const say = (text, ms) => walker.toast(text, ms);
   try {
-    const building = await json('/api/building');
+    const [building] = await Promise.all([json('/api/building'), fontsReady()]); // таблички и табло — шрифтами сайта
     const ceiling = building.ceiling;
     const parking = opts.parking || await json(`/api/parking?variant=${Math.floor(Math.random() * 1e6)}`);
     // Данные жилых этажей (планировки и мебель) грузятся с сервера и кэшируются; data — когда готово
@@ -51,6 +65,8 @@ export async function startTour(opts = {}) {
       if (!e) {
         e = { data: null, p: null };
         e.p = json(`/api/floors/${n}?items=1`).then((d) => { e.data = d; return d; });
+        // неудачный запрос не кэшируем: следующая попытка (лифт, лестница) пойдёт заново
+        e.p.catch(() => { if (floors.get(n) === e) floors.delete(n); });
         floors.set(n, e);
       }
       return e.p;
@@ -67,14 +83,22 @@ export async function startTour(opts = {}) {
       if (startFlat) startLevel = startFlat.floor;
     }
     await Promise.all([loadFloor(startLevel), loadFloor(startLevel + 1), loadFloor(startLevel - 1)]);
+    // со страницы квартиры тур открывается с той же расстановкой мебели, что на схеме
+    if (startFlat && opts.variant) {
+      const entry = floorData(startLevel) && floorData(startLevel).flats.find((e) => e.flat.id === startFlat.id);
+      if (entry) entry.items = (await json(`/api/apartments/${startFlat.id}?variant=${opts.variant}`)).items;
+    }
 
     // ---------- Мир ----------
     const root = new THREE.Scene();
-    root.background = new THREE.Color(0xcfe0ee);
-    root.fog = new THREE.Fog(0xdfe6e8, 220, 520);
+    root.background = new THREE.Color(0xdde8f1);
+    root.fog = new THREE.Fog(0xdae3eb, 260, 760);
     const env = buildEnvironment();
     root.add(env);
-    root.add(new THREE.HemisphereLight(0xfff4e2, 0xc4bcae, 1.15));
+    const hemi = new THREE.HemisphereLight(0xf3f7ff, 0xb8bfc6, 1.15);
+    root.add(hemi);
+    // день и ночь: общий с главной выбор; свечение подключится, когда появится вид прогулки
+    let dayNight = createDayNight({ scene: root, hemi, hemiScale: 0.45 });
     const pool = [];
     for (let i = 0; i < POOL; i++) {
       const l = new THREE.PointLight(0xfff0d8, 0, 0, 2);
@@ -89,17 +113,18 @@ export async function startTour(opts = {}) {
     let poolTimer = 0;
     let where = null;
 
-    function applyLevel(n) {
+    // liftOpen: false — прибыли на лифте, двери кабины пока закрыты
+    function applyLevel(n, liftOpen = true) {
       if (lvl) { root.remove(lvl.group); lvl.dispose(); }
       if (shell) { root.remove(shell); disposeTree(shell); }
-      shell = buildFacade(building, { skipFloor: n >= 1 && n <= 16 ? n : 0, roof: n !== 17, merli: n !== 17 });
+      shell = buildFacade(building, { skipFloor: n >= 1 && n <= 16 ? n : 0, roof: n !== 17 });
       shell.visible = n !== 0;
       root.add(shell);
       lvl = buildLevel(n, {
         building, ceiling, furnished, arcade, parking, floorData: floorData(n),
-        chimneys: shell.userData.chimneys,
         getRun: walker.getRun,
         say,
+        liftOpen,
       });
       root.add(lvl.group);
       spots = harvestLights(lvl.group);
@@ -167,15 +192,46 @@ export async function startTour(opts = {}) {
       walker.setPanel(null);
       say(t('ridingTo', { l: levelName(target) }), 1600);
       const from = current;
-      await walker.fade(true, 380);
-      await loadFloor(target);
-      applyLevel(target);
-      walker.replaceScene(root, lvl.obstacles);
-      walker.teleport({ pos: { x: LIFTS[0].cx, y: 1235 }, base: levelCm(target), yaw: 0, pitch: -0.04 });
-      await sleep(Math.min(1400, 250 + Math.abs(target - from) * 60));
-      await walker.fade(false, 520);
-      run.frozen = false;
-      riding = false;
+      const dir = target > from ? 1 : -1;
+      // тур могли закрыть во время любого ожидания: тогда дальше ничего не делаем
+      const alive = () => walker.getRun() === run;
+      let arrived = false;
+      try {
+        // 1. двери закрываются, следующий этаж грузится заранее
+        lvl.setLiftDoor(false);
+        // ошибку загрузки ловим сразу: тур могут закрыть раньше, чем мы дойдём до await
+        const loading = loadFloor(target).then(() => true, () => false);
+        await sleep(DOOR_MS);
+        if (!alive()) return;
+        // 2. табло отсчитывает этажи (на длинной поездке быстрее, всего не больше ~1,6 с)
+        const steps = Math.abs(target - from);
+        const per = Math.max(60, Math.min(220, 1600 / steps));
+        for (let k = from + dir; dir > 0 ? k <= target : k >= target; k += dir) {
+          lvl.core.display.set(levelName(k), dir);
+          await sleep(per);
+          if (!alive()) return;
+        }
+        // 3. короткое затемнение: новый уровень, двери ещё закрыты
+        await walker.fade(true, 260);
+        if (!alive()) return;
+        if (!(await loading)) throw new Error('floor ' + target);
+        if (!alive()) return;
+        applyLevel(target, false);
+        walker.replaceScene(root, lvl.obstacles);
+        walker.teleport({ pos: { x: LIFTS[0].cx, y: 1235 }, base: levelCm(target), yaw: 0, pitch: -0.04 });
+        arrived = true;
+      } catch (e) {
+        say(t('rideError'));
+      } finally {
+        if (alive()) {
+          await walker.fade(false, 380);
+          // 4. двери открываются
+          if (lvl) lvl.setLiftDoor(true);
+          if (arrived) await sleep(DOOR_MS * 0.6);
+          run.frozen = false;
+        }
+        riding = false;
+      }
     }
 
     function panelHtml() {
@@ -202,6 +258,18 @@ export async function startTour(opts = {}) {
       };
     }
     hotkeys.KeyP = () => { if (inCab()) ride(0); };
+    // Q — качество графики (под коротким затемнением: смена теней перекомпилирует шейдеры)
+    hotkeys.KeyQ = async () => {
+      await walker.fade(true, 160);
+      window.__quality.toggle();
+      say(t(window.__quality.get() === 'high' ? 'qualityHighOn' : 'qualityFastOn'), 1400);
+      await walker.fade(false, 260);
+    };
+    // N — день или ночь
+    hotkeys.KeyN = () => {
+      if (!dayNight.animating) dayNight.toggle();
+      say(t(dayNight.mode === 'night' ? 'nightOn' : 'dayOn'), 1400);
+    };
     hotkeys.KeyR = () => { if (inCab()) ride(LEVEL_MAX); };
 
     // F — случайно переставить мебель в квартире, где стоит игрок
@@ -224,7 +292,6 @@ export async function startTour(opts = {}) {
         // если мебель оказалась под игроком — отодвигаем его на свободное место
         const free = window.Walk.spawnPoint(bounds, lvl.obstacles, window.Walk.PLAYER_RADIUS, run.pos);
         if (free) run.pos = free;
-        spots = harvestLights(lvl.group);
         say(t('shuffled'));
       } catch (e) {
         say(t('aptNotFound'));
@@ -241,12 +308,19 @@ export async function startTour(opts = {}) {
         info.apt.userData.furniture.visible = furnished;
         setFurnitureObstacles(info, lvl.obstacles, info.items, furnished);
       }
+      // вернувшаяся мебель могла встать на место игрока — отодвигаем его
+      const run = walker.getRun();
+      if (run) {
+        const free = window.Walk.spawnPoint(bounds, lvl.obstacles, window.Walk.PLAYER_RADIUS, run.pos);
+        if (free) run.pos = free;
+      }
       say(furnished ? t('furnishedOn') : t('furnishedOff'));
     };
 
     // ---------- Каждый кадр ----------
     function onFrame(dt, run) {
       lvl.update(dt);
+      dayNight.update(dt);
 
       // этаж меняется, когда по лестнице поднялись или спустились на полэтажа
       if (!riding && inShaft(run.pos) && Math.abs(run.base - levelCm(current)) >= FH / 2) {
@@ -259,23 +333,30 @@ export async function startTour(opts = {}) {
       // кабина лифта: панель выбора этажа
       walker.setPanel(!riding && inCab() ? panelHtml() : null);
 
-      // лампы рядом с игроком
+      // лампы рядом с игроком; лампы общих зон разгораются по датчику движения
+      const cam = run.camera.position;
+      const ease = Math.min(1, dt * 3.5);
+      for (const sp of spots) {
+        if (!sp.sensor) continue;
+        const want = sp.p.distanceTo(cam) < SENSOR_RANGE ? 1 : SENSOR_IDLE;
+        sp.k += (want - sp.k) * ease;
+      }
       poolTimer -= dt;
       if (poolTimer <= 0) {
         poolTimer = 0.25;
-        const cam = run.camera.position;
         const scored = spots.map((s) => ({ s, d: s.p.distanceTo(cam) / Math.sqrt(s.intensity + 1) }));
         scored.sort((a, b) => a.d - b.d);
         pool.forEach((l, i) => {
           const sp = scored[i] && scored[i].s;
+          l.userData.spot = sp || null;
           if (!sp) { l.intensity = 0; return; }
           l.position.copy(sp.p);
           l.color.setHex(sp.color);
-          l.intensity = sp.intensity;
           l.distance = sp.distance;
         });
         updateWhere();
       }
+      for (const l of pool) l.intensity = l.userData.spot ? l.userData.spot.intensity * l.userData.spot.k : 0;
     }
 
     function cleanup() {
@@ -306,9 +387,11 @@ export async function startTour(opts = {}) {
       keepScene: true,
       title: t('tourTitle'),
       help: t('tourHelp'),
-      onError: (key) => { touring = false; say(t(key)); },
+      onError: (key) => { touring = false; report(t(key)); },
       build: async () => root,
     });
+    // теперь у прогулки есть вид со свечением: день и ночь управляют и силой bloom
+    dayNight = createDayNight({ scene: root, hemi, view: walker.getView(), hemiScale: 0.45, bloomScale: 0.5 });
     const panel = walker.panelElement();
     if (panel) {
       panel.onclick = (e) => {
@@ -319,6 +402,6 @@ export async function startTour(opts = {}) {
   } catch (e) {
     touring = false;
     console.error(e);
-    walker.toast(String(e && e.message ? e.message : e));
+    report(t('tourError'));
   }
 }

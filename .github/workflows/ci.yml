@@ -15,4 +15,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm ci
+        working-directory: mcp-server
       - run: npm test

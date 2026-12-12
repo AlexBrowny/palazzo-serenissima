@@ -1,5 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+// файл заявок — временный, до загрузки сервера: настоящий booking.json тесты не трогают
+const BOOKING_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'server-bookings-')), 'booking.json');
+process.env.BOOKING_FILE = BOOKING_FILE;
 const app = require('../server.js');
 
 let server;
@@ -19,11 +25,15 @@ const get = async (url) => {
 test('/api/building: этажи и квартиры', async () => {
   const { status, body } = await get('/api/building');
   assert.equal(status, 200);
-  assert.equal(body.name.ru, 'Palazzo Serenissima');
+  assert.equal(body.name.ru, 'Aurora Residence');
   assert.equal(body.floors.length, 16);
   assert.ok(body.flats.length > 100);
   assert.ok(body.flats.every((f) => f.rooms >= 1 && f.rooms <= 3 && f.facade.length > 0));
   assert.equal(body.flats[0].layout, undefined, 'полных планировок в сводке нет');
+  // балконы-консоли для 3D-фасада: только у существующих квартир, на северном и южном фасадах
+  assert.ok(body.balconies.length > 50);
+  const ids = new Set(body.flats.map((f) => f.id));
+  assert.ok(body.balconies.every((b) => ids.has(b.flat) && (b.side === 'N' || b.side === 'S') && b.w > 0));
 });
 
 test('/api/apartments/:id: планировка и мебель', async () => {
@@ -127,4 +137,63 @@ test('/api/parking?variant=: машины меняются, парковка с�
   assert.notDeepEqual(a.cars.map((c) => c.spot + c.model), b.cars.map((c) => c.spot + c.model));
   assert.ok(a.cars.every((c) => c.name && c.kind && c.height));
   assert.equal(a.origin.y + a.lobby.y + a.lobby.l, 1100);
+});
+
+test('three.js: адрес в importmap страниц совпадает с установленной версией и отдаётся сервером', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'three', 'package.json'), 'utf8')).version;
+  for (const page of ['index', 'floor', 'apartment', 'parking', 'planner']) {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', page + '.html'), 'utf8');
+    assert.ok(html.includes(`"/vendor/three-${version}/build/three.module.js"`), `${page}.html: importmap не на three ${version}`);
+  }
+  const res = await fetch(`${base}/vendor/three-${version}/build/three.module.js`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') || '', /javascript/);
+});
+
+test('/api/bookings: нет файла — заявок нет; с файлом — новые сверху; ответ не кэшируется', async () => {
+  let res = await fetch(base + '/api/bookings');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await res.json(), { exists: false, bookings: [] });
+
+  fs.writeFileSync(BOOKING_FILE, JSON.stringify([
+    { booking_id: 'BK-0001', apartment_number: 703, name: 'А', phone: '+998901111111', datetime: '2026-12-15T14:00', created_at: '2026-12-10T08:00:00.000Z' },
+    { booking_id: 'BK-0002', apartment_number: 101, name: 'Б', phone: '+998902222222', datetime: '2026-12-16T10:00', created_at: '2026-12-11T08:00:00.000Z' },
+  ]));
+  res = await fetch(base + '/api/bookings');
+  const body = await res.json();
+  assert.equal(body.exists, true);
+  assert.deepEqual(body.bookings.map((b) => b.booking_id), ['BK-0002', 'BK-0001']);
+
+  fs.writeFileSync(BOOKING_FILE, 'не json');
+  res = await fetch(base + '/api/bookings');
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), { error: 'booking.json read error' });
+  fs.rmSync(BOOKING_FILE, { force: true });
+});
+
+test('/api/bookings: чужой адрес получает 403 и не видит заявки', () => {
+  // запрос с другого компьютера не воспроизвести на localhost: подставляем адрес сокета вручную
+  const route = app._router.stack.find((l) => l.route && l.route.path === '/api/bookings').route.stack[0].handle;
+  const sent = {};
+  const res = {
+    headers: {},
+    set(k, v) { this.headers[k] = v; return this; },
+    status(c) { sent.status = c; return this; },
+    json(b) { sent.body = b; return this; },
+  };
+  fs.writeFileSync(BOOKING_FILE, JSON.stringify([{ booking_id: 'BK-0001', name: 'Секрет' }]));
+  route({ socket: { remoteAddress: '192.168.1.20' }, headers: { 'x-forwarded-for': '127.0.0.1' } }, res);
+  fs.rmSync(BOOKING_FILE, { force: true });
+  assert.equal(sent.status, 403);
+  assert.ok(!JSON.stringify(sent.body).includes('Секрет'));
+});
+
+test('/bookings.html отдаётся, со страницей связан скрипт опроса', async () => {
+  const res = await fetch(base + '/bookings.html');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /js\/bookings\.js/);
+  assert.equal((await fetch(base + '/js/bookings.js')).status, 200);
 });
