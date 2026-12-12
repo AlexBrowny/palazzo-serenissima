@@ -1,55 +1,171 @@
 <!doctype html>
-<html lang="ru" data-title="houseTitle" data-page="house">
+<html lang="ru" data-title="homeTitle" data-page="home">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aurora Residence</title>
-  <meta name="theme-color" content="#06080c">
+  <title>Aurora Residence — жилой комплекс в Ташкенте</title>
+  <meta name="theme-color" content="#232321">
   <script src="js/theme.js"></script>
-  <link rel="preload" href="fonts/manrope/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/manrope/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/libre-franklin/libre-franklin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/libre-franklin/libre-franklin-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="img/hero.jpg" as="image">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/home.css">
 </head>
-<body>
+<body class="homeBody">
   <header class="top" id="topbar"></header>
 
-  <main class="layout homeLayout">
-    <aside class="panel">
-      <section class="card hero">
+  <main class="home">
+    <!-- Первый экран -->
+    <section class="homeHero" id="hero">
+      <img class="heroImg" src="img/hero.jpg" alt="" width="2000" height="1125">
+      <div class="heroShade"></div>
+      <div class="heroInner">
         <p class="eyebrow" data-i18n="heroEyebrow">Жилой комплекс · Ташкент</p>
-        <h1 class="aptTitle" id="heroName">Aurora Residence</h1>
-        <p class="aptSub" id="heroTag"></p>
-        <div class="heroStats" id="heroStats"></div>
-        <dl class="facts" id="heroFacts"></dl>
-        <button type="button" class="btn primary wideBtn" id="startTour" data-i18n="walkTour">Пройтись по дому</button>
-        <a class="btn wideBtn" href="/parking.html" data-i18n="toParking">Подземная парковка</a>
-      </section>
-
-      <section class="card">
-        <h2 data-i18n="findFlat">Подобрать квартиру</h2>
-        <div class="viewToggle filter" id="filter" role="group">
-          <button type="button" data-rooms="0" data-i18n="filterAll">Все</button>
-          <button type="button" data-rooms="1" data-i18n="rooms1">1 комн.</button>
-          <button type="button" data-rooms="2" data-i18n="rooms2">2 комн.</button>
-          <button type="button" data-rooms="3" data-i18n="rooms3">3 комн.</button>
+        <h1 class="heroTitle">Aurora<br>Residence</h1>
+        <p class="heroLead" id="heroLead"></p>
+        <div class="heroActions">
+          <a class="btn primary" href="/building.html" data-i18n="homeCtaHouse">Дом в 3D</a>
+          <a class="btn onPhoto" href="#visit" data-i18n="homeCtaVisit">Записаться на показ</a>
         </div>
-        <ul class="floorRows" id="floorRows"></ul>
-      </section>
-    </aside>
+      </div>
+      <dl class="heroFacts" id="heroFacts"></dl>
+    </section>
 
-    <section class="stage">
-      <div class="canvasWrap sceneWrap">
-        <canvas id="facade" data-i18n-aria="aria3dFacade"></canvas>
-        <div id="hoverInfo" class="hoverInfo" hidden></div>
-        <div class="sceneTools">
-          <button type="button" class="iconBtn" id="dayNightBtn"></button>
-          <button type="button" class="iconBtn" id="qualityBtn"></button>
+    <!-- 01 Квартиры -->
+    <section class="band" id="flats">
+      <div class="wrap">
+        <div class="rule"><i></i><span>01 / 04</span></div>
+        <div class="split">
+          <div class="side">
+            <h2 class="secTitle" data-i18n="flatsTitle">Квартиры</h2>
+            <p class="secText" data-i18n="flatsText"></p>
+          </div>
+          <div class="flatCards" id="flatCards">
+            <a class="flatCard" href="/building.html?rooms=1" data-rooms="1">
+              <span class="ph"><img src="img/flat1.jpg" alt="" loading="lazy" width="1200" height="800"></span>
+              <h3 data-i18n="flatRooms1">Однокомнатные</h3>
+              <p class="meta"></p>
+              <p class="price"></p>
+              <span class="more" data-i18n="flatMore">Смотреть квартиры</span>
+            </a>
+            <a class="flatCard" href="/building.html?rooms=2" data-rooms="2">
+              <span class="ph"><img src="img/flat2.jpg" alt="" loading="lazy" width="1200" height="800"></span>
+              <h3 data-i18n="flatRooms2">Двухкомнатные</h3>
+              <p class="meta"></p>
+              <p class="price"></p>
+              <span class="more" data-i18n="flatMore">Смотреть квартиры</span>
+            </a>
+            <a class="flatCard" href="/building.html?rooms=3" data-rooms="3">
+              <span class="ph"><img src="img/flat3.jpg" alt="" loading="lazy" width="1200" height="800"></span>
+              <h3 data-i18n="flatRooms3">Трёхкомнатные</h3>
+              <p class="meta"></p>
+              <p class="price"></p>
+              <span class="more" data-i18n="flatMore">Смотреть квартиры</span>
+            </a>
+          </div>
         </div>
-        <span class="previewHint" data-i18n="facadeHint">Тяните — вращать, колесо — приблизить, клик по этажу — открыть</span>
+      </div>
+    </section>
+
+    <!-- 02 О доме -->
+    <section class="about" id="about">
+      <div class="aboutPhoto"><img src="img/about.jpg" alt="" loading="lazy" width="1400" height="933"></div>
+      <div class="aboutText">
+        <div class="rule"><i></i><span>02 / 04</span></div>
+        <h2 class="bigTitle" data-i18n="aboutTitle">О доме</h2>
+        <blockquote class="quote" data-i18n="aboutQuote"></blockquote>
+        <p class="body" id="aboutP1"></p>
+        <p class="body" data-i18n="aboutP2"></p>
+        <button type="button" class="btn primary" id="aboutTour" data-i18n="walkTour">Пройтись по дому</button>
+      </div>
+    </section>
+
+    <!-- 03 Пространства -->
+    <section class="band" id="spaces">
+      <div class="wrap">
+        <div class="rule"><i></i><span>03 / 04</span></div>
+        <div class="split">
+          <div class="side">
+            <h2 class="secTitle" data-i18n="spacesTitle">Пространства</h2>
+            <p class="secText" data-i18n="spacesText"></p>
+          </div>
+          <div class="mosaic">
+            <button type="button" class="tile t1" data-tour="1">
+              <img src="img/lobby.jpg" alt="" loading="lazy" width="1400" height="933">
+              <span class="cap"><b data-i18n="spaceLobby">Лобби</b><em data-i18n="spaceWalk">Пройтись в 3D</em></span>
+            </button>
+            <button type="button" class="tile t2" data-tour="17">
+              <img src="img/roof.jpg" alt="" loading="lazy" width="1400" height="933">
+              <span class="cap"><b data-i18n="spaceRoof">Терраса на крыше</b><em data-i18n="spaceWalk">Пройтись в 3D</em></span>
+            </button>
+            <button type="button" class="tile t3" data-tour="7">
+              <img src="img/corridor.jpg" alt="" loading="lazy" width="1400" height="933">
+              <span class="cap"><b data-i18n="spaceCorridor">Коридор этажа</b><em data-i18n="spaceWalk">Пройтись в 3D</em></span>
+            </button>
+            <a class="tile t4" href="/parking.html">
+              <img src="img/parking.jpg" alt="" loading="lazy" width="1400" height="933">
+              <span class="cap"><b data-i18n="spaceParking">Подземный паркинг</b><em data-i18n="spaceOpen">Открыть</em></span>
+            </a>
+          </div>
+        </div>
+        <p class="note" data-i18n="spacesNote"></p>
+      </div>
+    </section>
+
+    <!-- 04 Запись на показ -->
+    <section class="visit" id="visit">
+      <div class="wrap">
+        <div class="rule"><i></i><span>04 / 04</span></div>
+        <div class="split">
+          <div class="side">
+            <h2 class="secTitle" data-i18n="visitTitle">Запись на показ</h2>
+            <p class="secText" data-i18n="visitText"></p>
+          </div>
+          <form class="visitForm" id="visitForm" novalidate>
+            <label>
+              <span data-i18n="visitName">Имя</span>
+              <input name="name" type="text" autocomplete="name" maxlength="100" required>
+            </label>
+            <label>
+              <span data-i18n="visitPhone">Телефон</span>
+              <input name="phone" type="tel" autocomplete="tel" placeholder="+998 90 123-45-67" maxlength="24" required>
+            </label>
+            <label class="full">
+              <span data-i18n="visitFlat">Квартира</span>
+              <select name="apartment_number" id="visitFlat" required></select>
+            </label>
+            <label>
+              <span data-i18n="visitDate">Дата</span>
+              <input name="date" id="visitDate" type="date" required>
+            </label>
+            <label>
+              <span data-i18n="visitTime">Время</span>
+              <select name="time" id="visitTime" required></select>
+            </label>
+            <div class="full visitFoot">
+              <button type="submit" class="btn primary" id="visitSubmit" data-i18n="visitSubmit">Записаться</button>
+              <p class="visitMsg" id="visitMsg" role="status"></p>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
   </main>
+
+  <footer class="siteFoot">
+    <div class="wrap footRow">
+      <a class="footBrand" href="/">Aurora Residence</a>
+      <span data-i18n="footRights">© 2026 Aurora Residence</span>
+      <nav class="footNav">
+        <a href="/building.html" data-i18n="navBuilding">Дом в 3D</a>
+        <a href="/parking.html" data-i18n="navParking">Парковка</a>
+        <a href="/planner.html" data-i18n="navPlanner">Планировщик</a>
+      </nav>
+    </div>
+  </footer>
 
   <script type="importmap">
     {

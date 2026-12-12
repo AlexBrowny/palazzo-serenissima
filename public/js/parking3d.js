@@ -50,7 +50,7 @@ function floorTexture(P) {
       g.fillText(s.id, X(s.x + s.w / 2), ty);
     }
     // голубые стрелки вдоль проезда
-    g.fillStyle = '#22d3ee';
+    g.fillStyle = '#dcbe84';
     for (let x = 500; x < W - 800; x += 1100) {
       const y = P.rowDepth + P.aisle / 2;
       g.beginPath();
@@ -96,7 +96,7 @@ function signTexture(text, sub) {
   const g = c.getContext('2d');
   g.fillStyle = '#10151b';
   g.fillRect(0, 0, 512, 128);
-  g.fillStyle = '#22d3ee';
+  g.fillStyle = '#dcbe84';
   g.fillRect(0, 118, 512, 10);
   g.fillStyle = '#ffffff';
   g.textAlign = 'center';
@@ -258,7 +258,7 @@ export function buildParking(P, opts = {}) {
     wall.position.set(s.x, H / 2, s.z);
     wall.rotation.y = s.ry;
     group.add(wall);
-    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(s.w, 0.035), V.material('led:cyan')); // голубая светодиодная линия
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(s.w, 0.035), V.material('led:accent')); // песочная светодиодная линия
     stripe.position.set(s.x, 1.0, s.z);
     stripe.rotation.y = s.ry;
     stripe.translateZ(0.01);
@@ -408,7 +408,7 @@ export function buildParking(P, opts = {}) {
   const evSpots = P.spots.filter((s) => s.ev);
   if (evSpots.length) {
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.46, 0.14), V.material('whiteComposite'), evSpots.length);
-    const led = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.025, 0.02), V.material('led:cyan'), evSpots.length);
+    const led = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.025, 0.02), V.material('led:accent'), evSpots.length);
     const freeStanding = evSpots.filter((s) => s.row !== 'A');
     const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.02, 0.1), V.material('blackMetal'), Math.max(1, freeStanding.length));
     posts.count = freeStanding.length;

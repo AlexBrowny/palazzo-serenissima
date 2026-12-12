@@ -108,11 +108,11 @@ export function createFacade(canvas, building, hooks = {}) {
   const bandGroup = new THREE.Group();
   const bandFill = new THREE.Mesh(
     new THREE.BoxGeometry(W + 0.9, FH * 0.96, D + 0.9),
-    new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.1, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0xdcbe84, transparent: true, opacity: 0.1, depthWrite: false })
   );
   const bandEdges = new THREE.LineSegments(
     new THREE.EdgesGeometry(bandFill.geometry),
-    new THREE.LineBasicMaterial({ color: new THREE.Color(0x22d3ee).multiplyScalar(2.2), toneMapped: false })
+    new THREE.LineBasicMaterial({ color: new THREE.Color(0xdcbe84).multiplyScalar(2.2), toneMapped: false })
   );
   bandGroup.add(bandFill, bandEdges);
   bandGroup.visible = false;

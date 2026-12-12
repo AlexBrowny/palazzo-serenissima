@@ -205,7 +205,7 @@ const MATERIALS = {
     color: 0xa9d8e6, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide,
   }),
   // светодиодные линии: яркое свечение, которое подхватывает bloom
-  'led:cyan': () => std({ color: 0x0b1a1f, emissive: 0x22d3ee, emissiveIntensity: 1.8, roughness: 0.4 }),
+  'led:accent': () => std({ color: 0x1a160e, emissive: 0xe0bf82, emissiveIntensity: 1.6, roughness: 0.4 }), // песочный: фирменный цвет
   'led:warm': () => std({ color: 0x1a1712, emissive: 0xffe6c4, emissiveIntensity: 1.4, roughness: 0.4 }),
   'led:white': () => std({ color: 0x15171a, emissive: 0xf2f7ff, emissiveIntensity: 1.5, roughness: 0.4 }),
 };
@@ -363,7 +363,7 @@ export function linearPendant(ceilingM, length = 1.4) {
 }
 
 // Светодиодная линия-полоса: тонкий бокс заданной длины вдоль x (геометрия на вызов, материал общий)
-export function ledStrip(length, kind = 'cyan', thickness = 0.02, depth = 0.02) {
+export function ledStrip(length, kind = 'accent', thickness = 0.02, depth = 0.02) {
   return new THREE.Mesh(new THREE.BoxGeometry(length, thickness, depth), material('led:' + kind));
 }
 

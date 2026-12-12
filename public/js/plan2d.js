@@ -15,10 +15,10 @@
 
   // Цвета на случай, если тема ещё не загрузилась (тёмная тема)
   const FALLBACK = {
-    bg: '#0a0f16', grid: 'rgba(34,211,238,.06)', wall: '#d9e6f2', 'room-living': '#102331', 'room-bed': '#121b2b',
-    'room-wet': '#0d2229', 'room-kitchen': '#171d27', 'room-hall': '#10161f', 'room-service': '#141a23',
-    window: '#22d3ee', door: 'rgba(217,230,242,.45)', entrance: '#38bdf8', furn: 'rgba(217,230,242,.07)',
-    'furn-stroke': 'rgba(217,230,242,.5)', label: '#e9f0f7', 'label-muted': '#8796aa', dim: '#22d3ee', balcony: 'rgba(34,211,238,.35)',
+    bg: '#1c1c1a', grid: 'rgba(255,255,255,.035)', wall: '#ece8de', 'room-living': '#2f2d27', 'room-bed': '#2d2c28',
+    'room-wet': '#282c2b', 'room-kitchen': '#302d26', 'room-hall': '#272724', 'room-service': '#262623',
+    window: '#dcbe84', door: 'rgba(236,232,222,.45)', entrance: '#e8d0a0', furn: 'rgba(236,232,222,.06)',
+    'furn-stroke': 'rgba(236,232,222,.45)', label: '#f2f0ea', 'label-muted': '#a8a397', dim: '#dcbe84', balcony: 'rgba(220,190,132,.32)',
   };
   function palette() {
     const tk = window.UITheme ? window.UITheme.tokens('--plan-') : {};

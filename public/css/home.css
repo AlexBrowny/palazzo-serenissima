@@ -1,0 +1,141 @@
+/* Главная (index.html): редакционная вёрстка по разделам. Цвета и шрифты — токены из tokens.css.
+   Каждый раздел: строка-линейка с номером, слева заголовок и пояснение, справа содержимое. */
+
+.homeBody { display: block; height: auto; }
+.home { display: block; }
+.wrap { width: 100%; max-width: var(--page-w); margin: 0 auto; padding: 0 32px; }
+
+/* ---------- Первый экран ---------- */
+.homeHero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #fff;
+  overflow: hidden;
+  background: #121211;
+}
+.heroImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
+.heroShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18, 18, 17, .55) 0%, rgba(18, 18, 17, .12) 34%, rgba(18, 18, 17, .5) 70%, rgba(18, 18, 17, .88) 100%); }
+.heroInner { position: relative; width: 100%; max-width: var(--page-w); margin: 0 auto; padding: 0 32px 40px; }
+.heroInner .eyebrow { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; font-size: 12.5px; color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, .7); }
+.heroInner .eyebrow::before { content: ""; width: 36px; height: 2px; background: var(--accent-fill); }
+.heroTitle {
+  margin: 0;
+  font: 800 clamp(56px, 10vw, 148px)/.9 var(--font-display);
+  letter-spacing: -.04em;
+}
+.heroLead { max-width: 520px; margin: 26px 0 30px; font-size: 17px; line-height: 1.55; color: rgba(255, 255, 255, .86); }
+.heroActions { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn.onPhoto { color: #fff; border-color: rgba(255, 255, 255, .55); }
+.btn.onPhoto:hover { color: var(--accent-text); background: var(--accent-fill); border-color: var(--accent-fill); }
+.heroFacts {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  max-width: var(--page-w);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.heroFacts div { padding: 20px 20px 26px 0; border-top: 1px solid rgba(255, 255, 255, .28); }
+.heroFacts div + div { padding-left: 20px; border-left: 0; }
+.heroFacts dt { margin: 0; font: 800 clamp(22px, 2.6vw, 34px)/1.1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.heroFacts dd { margin: 4px 0 0; font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+
+/* ---------- Общие элементы разделов ---------- */
+.band { padding: 112px 0 24px; }
+.rule { display: flex; align-items: center; gap: 16px; margin-bottom: 56px; font: 700 11px/1 var(--font-text); letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); }
+.rule i { flex: 1; height: 1px; background: var(--border-strong); }
+.split { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 56px; align-items: start; }
+.secTitle { margin: 0 0 16px; font: 800 30px/1.05 var(--font-display); letter-spacing: -.025em; }
+.secText { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-muted); }
+.note { margin: 28px 0 0; font-size: 12.5px; color: var(--text-muted); }
+
+/* ---------- Квартиры ---------- */
+.flatCards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.flatCard { display: flex; flex-direction: column; color: var(--text); text-decoration: none; }
+.flatCard .ph { display: block; aspect-ratio: 1 / 1.08; overflow: hidden; background: var(--bg-2); margin-bottom: 20px; }
+.flatCard img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-3) var(--ease-out); }
+.flatCard:hover img { transform: scale(1.04); }
+.flatCard h3 { margin: 0 0 6px; font: 800 20px/1.15 var(--font-display); letter-spacing: -.015em; }
+.flatCard .meta { margin: 0 0 14px; font-size: 13.5px; color: var(--text-muted); }
+.flatCard .price { margin: 0 0 16px; font: 700 15px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
+.flatCard .price:empty, .flatCard .meta:empty { display: none; }
+.more { margin-top: auto; font: 700 11.5px/1 var(--font-text); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.flatCard:hover .more { text-decoration: underline; text-underline-offset: 5px; }
+
+/* ---------- О доме ---------- */
+.about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 96px; background: var(--bg-2); }
+.aboutPhoto { min-height: 620px; overflow: hidden; }
+.aboutPhoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.aboutText { padding: 80px max(32px, calc((100vw - var(--page-w)) / 2 + 32px)) 80px 72px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.aboutText .rule { width: 100%; margin-bottom: 40px; }
+.bigTitle { margin: 0 0 24px; font: 800 clamp(40px, 5vw, 68px)/.98 var(--font-display); letter-spacing: -.035em; }
+.quote { margin: 0 0 28px; padding: 0 0 0 20px; border-left: 2px solid var(--accent-fill); font: italic 400 clamp(22px, 2.2vw, 30px)/1.25 var(--font-quote); color: var(--text); }
+.about .body { margin: 0 0 16px; max-width: 520px; font-size: 15px; line-height: 1.7; color: var(--text-muted); }
+.about .btn { margin-top: 16px; }
+
+/* ---------- Пространства ---------- */
+.mosaic { display: grid; grid-template-columns: 3fr 2fr 2fr; grid-template-rows: 250px 250px; gap: 16px; }
+.tile { position: relative; display: block; padding: 0; border: 0; background: var(--bg-2); overflow: hidden; cursor: pointer; text-align: left; color: #fff; text-decoration: none; font: inherit; }
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-3) var(--ease-out); }
+.tile:hover img { transform: scale(1.04); }
+.tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(18, 18, 17, .82)); pointer-events: none; }
+.cap { position: absolute; left: 18px; right: 18px; bottom: 16px; z-index: 1; display: flex; flex-direction: column; gap: 4px; }
+.cap b { font: 800 17px/1.15 var(--font-display); letter-spacing: -.01em; }
+.cap em { font: 700 11px/1 var(--font-text); font-style: normal; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-fill); }
+.t1 { grid-column: 1; grid-row: 1 / 3; }
+.t2 { grid-column: 2; grid-row: 1; }
+.t3 { grid-column: 3; grid-row: 1; }
+.t4 { grid-column: 2 / 4; grid-row: 2; }
+
+/* ---------- Запись на показ ---------- */
+.visit { margin-top: 112px; padding: 96px 0 112px; background: var(--bg-2); }
+.visit .rule { margin-bottom: 56px; }
+.visitForm { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; max-width: 640px; }
+.visitForm .full { grid-column: 1 / -1; }
+.visitForm label span { font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; }
+.visitForm input, .visitForm select { padding: 13px 14px; font-size: 15px; }
+.visitFoot { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
+.visitMsg { margin: 0; flex: 1; min-width: 220px; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+.visitMsg.ok { color: var(--ok); }
+.visitMsg.error { color: var(--danger); }
+
+/* ---------- Подвал ---------- */
+.siteFoot { background: var(--footer-bg); color: var(--footer-text); }
+.footRow { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 28px; font-size: 13px; }
+.footBrand { font: 800 18px/1 var(--font-display); letter-spacing: -.015em; color: inherit; text-decoration: none; }
+.footNav { display: flex; gap: 22px; }
+.footNav a { color: inherit; text-decoration: none; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 12px; }
+.footNav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- Узкие экраны ---------- */
+@media (max-width: 1000px) {
+  .split { grid-template-columns: 1fr; gap: 32px; }
+  .flatCards { grid-template-columns: repeat(2, 1fr); }
+  .about { grid-template-columns: 1fr; }
+  .aboutPhoto { min-height: 360px; }
+  .aboutText { padding: 56px 32px; }
+  .mosaic { grid-template-columns: 1fr 1fr; grid-template-rows: 220px 220px 220px; }
+  .t1 { grid-column: 1 / 3; grid-row: 1; }
+  .t2 { grid-column: 1; grid-row: 2; }
+  .t3 { grid-column: 2; grid-row: 2; }
+  .t4 { grid-column: 1 / 3; grid-row: 3; }
+}
+@media (max-width: 640px) {
+  .wrap, .heroInner, .heroFacts { padding-left: 18px; padding-right: 18px; }
+  .band { padding-top: 72px; }
+  .rule { margin-bottom: 32px; }
+  .flatCards { grid-template-columns: 1fr; }
+  .heroFacts { grid-template-columns: 1fr 1fr; }
+  .heroFacts div:nth-child(odd) { padding-left: 0; }
+  .heroFacts div:nth-child(even) { padding-left: 16px; }
+  .heroLead { font-size: 15.5px; }
+  .mosaic { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: 200px; }
+  .t1, .t2, .t3, .t4 { grid-column: auto; grid-row: auto; }
+  .visitForm { grid-template-columns: 1fr; }
+  .aboutText { padding: 40px 18px 56px; }
+}

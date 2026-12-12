@@ -12,10 +12,10 @@ export const PALETTE = {
     bloom: 0.12,
   },
   night: {
-    skyTop: 0x01030a, skyHorizon: 0x10243a, skyBottom: 0x05080d,
-    fog: 0x0a1421, fogNear: 200, fogFar: 640,
-    hemiSky: 0x2c4366, hemiGround: 0x080b10, hemi: 0.42,
-    sun: 0x9db6dc, sunI: 0.3,
+    skyTop: 0x030305, skyHorizon: 0x1d1b19, skyBottom: 0x070707,
+    fog: 0x100f0e, fogNear: 200, fogFar: 640,
+    hemiSky: 0x3b3e46, hemiGround: 0x0a0a0a, hemi: 0.42,
+    sun: 0xb9bfcc, sunI: 0.3,
     envK: 0.15, // доля отражений окружения ночью
     bloom: 0.45,
   },

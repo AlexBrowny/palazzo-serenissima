@@ -25,7 +25,7 @@ test('i18n: подписи aria не пустые и параметры {n} со
 });
 
 test('у каждого canvas на страницах есть data-i18n-aria с существующим ключом', () => {
-  for (const page of ['index', 'apartment', 'parking', 'planner']) {
+  for (const page of ['building', 'apartment', 'parking', 'planner']) {
     const html = fs.readFileSync(path.join(pub, page + '.html'), 'utf8');
     const canvases = html.match(/<canvas\b[^>]*>/g) || [];
     assert.ok(canvases.length > 0, page);

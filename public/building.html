@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru" data-title="buildingPageTitle" data-page="building">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Дом в 3D — Aurora Residence</title>
+  <meta name="theme-color" content="#232321">
+  <script src="js/theme.js"></script>
+  <link rel="preload" href="fonts/manrope/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope/manrope-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/libre-franklin/libre-franklin-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/libre-franklin/libre-franklin-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top" id="topbar"></header>
+
+  <main class="layout homeLayout">
+    <aside class="panel">
+      <section class="card hero">
+        <p class="eyebrow" data-i18n="heroEyebrow">Жилой комплекс · Ташкент</p>
+        <h1 class="aptTitle" id="heroName">Aurora Residence</h1>
+        <p class="aptSub" id="heroTag"></p>
+        <div class="heroStats" id="heroStats"></div>
+        <dl class="facts" id="heroFacts"></dl>
+        <button type="button" class="btn primary wideBtn" id="startTour" data-i18n="walkTour">Пройтись по дому</button>
+        <a class="btn wideBtn" href="/parking.html" data-i18n="toParking">Подземная парковка</a>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="findFlat">Подобрать квартиру</h2>
+        <div class="viewToggle filter" id="filter" role="group">
+          <button type="button" data-rooms="0" data-i18n="filterAll">Все</button>
+          <button type="button" data-rooms="1" data-i18n="rooms1">1 комн.</button>
+          <button type="button" data-rooms="2" data-i18n="rooms2">2 комн.</button>
+          <button type="button" data-rooms="3" data-i18n="rooms3">3 комн.</button>
+        </div>
+        <ul class="floorRows" id="floorRows"></ul>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="canvasWrap sceneWrap">
+        <canvas id="facade" data-i18n-aria="aria3dFacade"></canvas>
+        <div id="hoverInfo" class="hoverInfo" hidden></div>
+        <div class="sceneTools">
+          <button type="button" class="iconBtn" id="dayNightBtn"></button>
+          <button type="button" class="iconBtn" id="qualityBtn"></button>
+        </div>
+        <span class="previewHint" data-i18n="facadeHint">Тяните — вращать, колесо — приблизить, клик по этажу — открыть</span>
+      </div>
+    </section>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three-0.170.0/build/three.module.js",
+        "three/addons/": "/vendor/three-0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script src="js/i18n.js"></script>
+  <script src="js/quality-logic.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/geometry.js"></script>
+  <script src="js/walk.js"></script>
+  <script type="module" src="js/building-page.js"></script>
+</body>
+</html>

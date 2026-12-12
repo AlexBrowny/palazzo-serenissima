@@ -91,7 +91,7 @@ function makeDisplay(label) {
   const draw = (text, dir) => {
     g.fillStyle = '#05080b';
     g.fillRect(0, 0, 128, 64);
-    g.fillStyle = '#22d3ee';
+    g.fillStyle = '#dcbe84';
     g.font = '800 40px Manrope, "Segoe UI", monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -171,7 +171,7 @@ export function buildCore(n, opts = {}) {
       pnl.position.set(w / 2 - 0.05, 1.2, -d / 2 + 0.35);
       cab.add(pnl);
       for (let r = 0; r < 6; r++) { // кнопки с голубой подсветкой
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.035, 0.035), r === 0 ? V.material('led:cyan') : V.material('blackMetal'));
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.035, 0.035), r === 0 ? V.material('led:accent') : V.material('blackMetal'));
         b.position.set(w / 2 - 0.07, 1.0 + r * 0.07, -d / 2 + 0.35);
         cab.add(b);
       }

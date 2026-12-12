@@ -34,7 +34,7 @@ const MAKE = {
     color: 0xbfe6f2, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide,
   }),
   railTop: () => new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.4, metalness: 0.7 }),
-  ledFacade: () => new THREE.MeshStandardMaterial({ color: 0x0b1a1f, emissive: 0x22d3ee, emissiveIntensity: 1, roughness: 0.4 }),
+  ledFacade: () => new THREE.MeshStandardMaterial({ color: 0x1a160e, emissive: 0xe0bf82, emissiveIntensity: 1, roughness: 0.4 }),
   ledWarm: () => new THREE.MeshStandardMaterial({ color: 0x1a1712, emissive: 0xffe2bd, emissiveIntensity: 1, roughness: 0.4 }),
   lampHead: () => new THREE.MeshStandardMaterial({ color: 0x2a2e33, emissive: 0xffe6c7, emissiveIntensity: 0, roughness: 0.4 }),
   pole: () => new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.5, metalness: 0.6 }),
@@ -44,9 +44,9 @@ const MAKE = {
   lawn: () => new THREE.MeshStandardMaterial({ color: 0xc8d8c4, roughness: 1 }),
   cityWhite: () => new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.85 }),
   cityGlass: () => new THREE.MeshStandardMaterial({
-    color: 0xa9d3e4, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.3, depthWrite: false,
+    color: 0xd2d4d4, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.3, depthWrite: false,
   }),
-  cityEdge: () => new THREE.LineBasicMaterial({ color: 0x8794a1, transparent: true, opacity: 0.55, toneMapped: false }),
+  cityEdge: () => new THREE.LineBasicMaterial({ color: 0x9a958b, transparent: true, opacity: 0.55, toneMapped: false }),
   crown: () => new THREE.MeshStandardMaterial({ color: 0xe9eef1, roughness: 0.9 }),
   trunk: () => new THREE.MeshStandardMaterial({ color: 0xcfd4d9, roughness: 0.9 }),
   deck: () => V.material('oak'),
@@ -67,7 +67,7 @@ function wm(key) {
 export const WINDOW_COLORS = {
   lit: new THREE.Color(0xffd9a3),
   dark: new THREE.Color(0x141c26),
-  match: new THREE.Color(0x22d3ee).multiplyScalar(3),
+  match: new THREE.Color(0xe8c887).multiplyScalar(3),
   dim: new THREE.Color(0x05080c),
   lobby: new THREE.Color(0xffe6c4).multiplyScalar(1.3),
 };
@@ -127,7 +127,7 @@ function parkingSign() {
     const g = c.getContext('2d');
     g.fillStyle = '#11161c';
     g.fillRect(0, 0, 256, 128);
-    g.fillStyle = '#22d3ee';
+    g.fillStyle = '#dcbe84';
     g.fillRect(0, 118, 256, 10);
     g.fillStyle = '#ffffff';
     g.font = '800 84px Manrope, "Segoe UI", sans-serif';

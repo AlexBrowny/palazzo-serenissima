@@ -5,11 +5,12 @@
 
   const KEY = 'ui-lang';
   const LINKS = [
-    { page: 'house', href: '/', key: 'navHouse' },
+    { page: 'home', href: '/', key: 'navHome' },
+    { page: 'building', href: '/building.html', key: 'navBuilding' },
     { page: 'parking', href: '/parking.html', key: 'navParking' },
     { page: 'planner', href: '/planner.html', key: 'navPlanner' },
   ];
-  // Знак Aurora: башня из трёх граней и дуга сияния
+  // Знак Aurora: башня из трёх граней и дуга
   const MARK = '<svg class="brandMark" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
     '<path d="M10 28V11l6-5 6 5v17"/><path d="M16 6v22M10 17h12M10 23h12" opacity=".55"/>' +
     '<path d="M3 15a13 13 0 0 1 26 0" stroke-linecap="round" opacity=".8"/></svg>';
@@ -43,7 +44,8 @@
 
   const bar = document.getElementById('topbar');
   if (bar) {
-    const page = document.documentElement.dataset.page || 'house';
+    const page = document.documentElement.dataset.page || 'home';
+    if (page === 'home') bar.classList.add('overHero'); // на главной шапка лежит поверх фотографии
     const links = LINKS.map((l) =>
       `<a href="${l.href}" data-i18n="${l.key}"${l.page === page ? ' class="active" aria-current="page"' : ''}></a>`).join('');
     bar.innerHTML =

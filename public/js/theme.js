@@ -21,7 +21,7 @@
   function apply(theme) {
     root.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'light' ? '#eef2f6' : '#06080c';
+    if (meta) meta.content = theme === 'light' ? '#f4f1ea' : '#232321';
   }
 
   function get() {

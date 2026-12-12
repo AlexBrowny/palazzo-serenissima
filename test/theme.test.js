@@ -52,7 +52,7 @@ test('theme.js читает только существующие токены',
 });
 
 test('все страницы подключают тему в <head> до стилей', () => {
-  for (const page of ['index', 'floor', 'apartment', 'parking', 'planner']) {
+  for (const page of ['index', 'building', 'floor', 'apartment', 'parking', 'planner', 'bookings']) {
     const html = fs.readFileSync(path.join(pub, page + '.html'), 'utf8');
     const head = html.slice(0, html.indexOf('</head>'));
     const iTheme = head.indexOf('js/theme.js');

@@ -63,7 +63,7 @@ export function fontsReady(ms = 1500) {
   if (!document.fonts || !document.fonts.load) return Promise.resolve();
   const load = Promise.all([
     document.fonts.load('800 40px Manrope', 'P0123456789АБВ'),
-    document.fonts.load('700 34px Unbounded', '0123456789AURORA'),
+    document.fonts.load('800 34px "Libre Franklin"', '0123456789AURORA'),
   ]).catch(() => null);
   return Promise.race([load, new Promise((r) => setTimeout(r, ms))]);
 }

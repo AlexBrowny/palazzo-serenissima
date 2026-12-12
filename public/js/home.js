@@ -1,141 +1,182 @@
-// Главная: 3D-фасад дома, список этажей и подбор по числу комнат.
-// 3D подгружается динамически: если three.js недоступен (страница открыта не через сервер проекта,
-// нет WebGL), карточка дома и список этажей всё равно работают.
+// Главная (/): цифры дома, карточки квартир, раздел «Пространства» с ходом в 3D-тур и форма записи на показ.
+// Данные — /api/building (квартиры с ценой и статусом). Если запрос не прошёл, страница остаётся с фото и подписями,
+// без чисел. Три.js не нужен: тур подгружается только по клику.
 
 const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const money = (n) => n.toLocaleString('ru-RU');
+const area1 = (v) => v.toFixed(1).replace('.', ',');
+
 let building = null;
-let facade = null;
-let filter = 0;
+let lastMsg = null; // { kind, key, params }: сообщение под формой, чтобы перевести его при смене языка
 
-function flatsOn(n) {
-  return building.flats.filter((f) => f.floor === n);
+// ---------- Шапка: прозрачная только на самом верху поверх фото, при прокрутке — сплошная ----------
+const bar = $('topbar');
+function syncHeader() {
+  bar.classList.toggle('solid', window.scrollY > 24);
 }
+window.addEventListener('scroll', syncHeader, { passive: true });
+window.addEventListener('resize', syncHeader);
+syncHeader();
 
-function renderFacts() {
+// ---------- Данные дома ----------
+const flatsOf = (rooms) => building.flats.filter((f) => f.rooms === rooms);
+
+function renderHero() {
   const lang = window.UILang.get();
-  $('heroName').textContent = building.name[lang] || building.name.ru;
-  $('heroTag').textContent = building.tagline[lang] || building.tagline.ru;
-  const byRooms = [1, 2, 3].map((r) => building.flats.filter((f) => f.rooms === r).length);
+  $('heroLead').textContent = building.tagline[lang] || building.tagline.ru;
   const areas = building.flats.map((f) => f.area.total);
-  const maxArea = Math.round(Math.max(...areas));
-  const stats = [[building.floorsCount, t('statFloors')], [building.flats.length, t('statFlats')]];
-  $('heroStats').innerHTML = stats.map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
   const facts = [
-    [t('factByRooms'), byRooms.join(' / ')],
-    [t('factAreas'), `${Math.round(Math.min(...areas))}–${maxArea} ${t('m2')}`],
-    [t('factCeiling'), `${(building.ceiling / 100).toFixed(2).replace('.', ',')} ${t('m')}`],
-    [t('factParking'), t('parkingLevel')],
+    [building.floorsCount, t('statFloors')],
+    [building.flats.length, t('statFlats')],
+    [`${Math.round(Math.min(...areas))}–${Math.round(Math.max(...areas))} ${t('m2')}`, t('statArea')],
+    [`${(building.ceiling / 100).toFixed(2).replace('.', ',')} ${t('m')}`, t('statCeiling')],
   ];
-  $('heroFacts').innerHTML = facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-  document.title = building.name[lang] || building.name.ru;
+  $('heroFacts').innerHTML = facts.map(() => '<div><dt></dt><dd></dd></div>').join('');
+  $('heroFacts').querySelectorAll('div').forEach((div, i) => {
+    div.querySelector('dt').textContent = facts[i][0];
+    div.querySelector('dd').textContent = facts[i][1];
+  });
 }
 
-function renderRows() {
-  const ul = $('floorRows');
-  ul.innerHTML = '';
-  for (let n = building.floorsCount; n >= 1; n--) {
-    const flats = flatsOn(n);
-    const matching = filter ? flats.filter((f) => f.rooms === filter).length : flats.length;
-    const li = document.createElement('li');
-    const a = document.createElement('a');
-    a.href = `/floor.html?f=${n}`;
-    a.innerHTML = '<b></b><span class="nm"></span><span class="cnt"></span>';
-    a.querySelector('b').textContent = n;
-    a.querySelector('.nm').textContent = n === 1 ? t('lobbyTitle') : t('floorN', { n });
-    a.querySelector('.cnt').textContent = n === 1 ? '' : filter ? `${matching} / ${flats.length}` : flats.length;
-    if (filter && n > 1 && matching === 0) li.classList.add('dim');
-    a.addEventListener('mouseenter', () => facade && facade.highlightFloor(n));
-    a.addEventListener('mouseleave', () => facade && facade.highlightFloor(null));
-    li.appendChild(a);
-    ul.appendChild(li);
+function renderCards() {
+  document.querySelectorAll('.flatCard').forEach((card) => {
+    const flats = flatsOf(Number(card.dataset.rooms));
+    if (!flats.length) return;
+    const areas = flats.map((f) => f.area.total);
+    card.querySelector('.meta').textContent =
+      `${t('flatArea', { from: Math.round(Math.min(...areas)), to: Math.round(Math.max(...areas)) })} · ${t('flatCount', { n: flats.length })}`;
+    const prices = flats.filter((f) => f.sale && f.sale.status === 'for_sale').map((f) => f.sale.price);
+    card.querySelector('.price').textContent = prices.length ? t('flatFrom', { price: money(Math.min(...prices)) }) : t('flatNoPrice');
+  });
+}
+
+function renderAbout() {
+  const areas = building.flats.map((f) => f.area.total);
+  $('aboutP1').textContent = t('aboutP1', {
+    floors: building.floorsCount,
+    flats: building.flats.length,
+    min: Math.round(Math.min(...areas)),
+    max: Math.round(Math.max(...areas)),
+  });
+}
+
+// Список квартир в продаже для формы; выбранная квартира сохраняется при смене языка
+function renderFlatSelect() {
+  const select = $('visitFlat');
+  const current = select.value;
+  const free = building.flats
+    .filter((f) => f.sale && f.sale.status === 'for_sale')
+    .sort((a, b) => a.number - b.number);
+  select.replaceChildren();
+  const first = new Option(free.length ? t('visitFlatPick') : t('visitFlatNone'), '');
+  select.add(first);
+  for (const f of free) {
+    select.add(new Option(
+      `${f.number} · ${t('rooms' + f.rooms)} · ${area1(f.area.total)} ${t('m2')} · ${money(f.sale.price)} ${t('currency')}`,
+      String(f.number),
+    ));
   }
-  document.querySelectorAll('[data-rooms]').forEach((b) => b.classList.toggle('active', Number(b.dataset.rooms) === filter));
+  if (current) select.value = current;
 }
 
-function showHover(n, ev) {
-  const el = $('hoverInfo');
-  if (!n) { el.hidden = true; return; }
-  const flats = flatsOn(n);
-  el.textContent = n === 1 ? t('lobbyTitle') : `${t('floorN', { n })} · ${t('flatsCount', { n: flats.length })}`;
-  el.hidden = false;
-  const r = $('facade').getBoundingClientRect();
-  el.style.left = Math.min(r.width - 160, ev.clientX - r.left + 14) + 'px';
-  el.style.top = Math.max(8, ev.clientY - r.top - 34) + 'px';
+function renderAll() {
+  if (!building) return;
+  renderHero();
+  renderCards();
+  renderAbout();
+  renderFlatSelect();
+  showMsg(lastMsg);
 }
 
-async function main() {
+// ---------- Форма записи ----------
+function fillDateAndTimes() {
+  const date = $('visitDate');
+  const today = new Date();
+  const last = new Date(today.getTime() + 90 * 24 * 3600 * 1000);
+  const tomorrow = new Date(today.getTime() + 24 * 3600 * 1000);
+  date.min = isoDate(today);
+  date.max = isoDate(last);
+  date.value = isoDate(tomorrow);
+  const time = $('visitTime');
+  for (let h = 9; h < 19; h++) {
+    for (const m of [0, 30]) time.add(new Option(`${pad(h)}:${pad(m)}`, `${pad(h)}:${pad(m)}`));
+  }
+  time.value = '12:00';
+}
+
+function showMsg(msg) {
+  lastMsg = msg;
+  const el = $('visitMsg');
+  el.className = `visitMsg${msg ? ' ' + msg.kind : ''}`;
+  el.textContent = msg ? t(msg.key, msg.params) : '';
+}
+
+// Текст ошибки по коду ответа сервера; неизвестный код — общий
+function errorKey(code) {
+  const key = `bookErr_${code}`;
+  return t(key) === key ? 'bookErr_bad_request' : key;
+}
+
+$('visitForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  const flat = Number(data.get('apartment_number'));
+  const body = {
+    name: String(data.get('name') || ''),
+    phone: String(data.get('phone') || ''),
+    apartment_number: flat || null,
+    datetime: `${data.get('date')}T${data.get('time')}`,
+  };
+  const button = $('visitSubmit');
+  button.disabled = true;
+  showMsg({ kind: '', key: 'visitSending' });
   try {
-    building = await fetch('/api/building').then((r) => {
-      if (!r.ok) throw new Error('building');
-      return r.json();
-    });
-  } catch (e) {
-    $('heroTag').textContent = t('loadError');
-    return;
+    const res = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await res.json();
+    if (res.ok) {
+      const [d, time] = answer.datetime.split('T');
+      const [y, mo, day] = d.split('-');
+      showMsg({ kind: 'ok', key: 'visitDone', params: { id: answer.booking_id, n: answer.apartment_number, when: `${day}.${mo}.${y} ${time}` } });
+      form.elements.name.value = '';
+      form.elements.phone.value = '';
+    } else {
+      showMsg({ kind: 'error', key: errorKey(answer.error), params: { before: answer.before, after: answer.after } });
+    }
+  } catch (err) {
+    showMsg({ kind: 'error', key: 'bookErr_network' });
+  } finally {
+    button.disabled = false;
   }
-  renderFacts();
-  renderRows();
-  try {
-    const [{ createFacade }, { fontsReady }] = await Promise.all([import('./building3d.js'), import('./three/common.js')]);
-    await fontsReady(); // вывески фасада рисуются шрифтами сайта
-    facade = createFacade($('facade'), building, {
-      onHover: showHover,
-      // ширина плавающей панели слева (на узком экране панель под сценой — 0)
-      panelWidth: () => (window.innerWidth > 900 ? document.querySelector('.homeLayout .panel').getBoundingClientRect().right + 8 : 0),
-      onPick: (n) => { location.href = `/floor.html?f=${n}`; },
+});
+
+// ---------- Тур по дому с карточек и кнопок ----------
+function startTourAt(level) {
+  import('./tour.js')
+    .then((m) => m.startTour({ level }))
+    .catch((err) => {
+      console.error('Тур не открылся:', err);
+      if (window.pageToast) window.pageToast(t('tourError'));
     });
-  } catch (e) {
-    console.error('3D-фасад не запустился:', e); // для диагностики: нет WebGL или не загрузился three.js
-    $('facade').parentElement.hidden = true; // остаётся карточка дома и список этажей
-    document.querySelector('.homeLayout').classList.add('noGl');
-  }
-  window.__facade = facade;
-  renderTools();
 }
+document.querySelectorAll('[data-tour]').forEach((el) => el.addEventListener('click', () => startTourAt(Number(el.dataset.tour))));
+$('aboutTour').addEventListener('click', () => startTourAt(1));
 
-// ---------- Кнопки над сценой: день/ночь и качество графики ----------
-const ICON = {
-  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
-  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
-  sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>',
-  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
-};
-function renderTools() {
-  const dn = $('dayNightBtn');
-  const q = $('qualityBtn');
-  if (!facade) { dn.hidden = q.hidden = true; return; }
-  const night = facade.time === 'night';
-  dn.innerHTML = night ? ICON.sun : ICON.moon;
-  dn.title = t(night ? 'toDay' : 'toNight');
-  dn.setAttribute('aria-label', dn.title);
-  const high = window.__quality.get() === 'high';
-  q.innerHTML = high ? ICON.sparkle : ICON.bolt;
-  q.classList.toggle('on', high);
-  q.title = t(high ? 'qualityToFast' : 'qualityToHigh');
-  q.setAttribute('aria-label', q.title);
-}
-$('dayNightBtn').addEventListener('click', () => {
-  if (!facade) return;
-  facade.setTime(facade.time === 'night' ? 'day' : 'night');
-  renderTools();
-});
-$('qualityBtn').addEventListener('click', () => {
-  window.__quality.toggle();
-  renderTools();
-});
-document.addEventListener('qualitychange', renderTools);
-// после того как сцена сама переключится (её обработчик срабатывает позже этого)
-document.addEventListener('scenetimechange', () => setTimeout(renderTools, 0));
-
-document.querySelectorAll('[data-rooms]').forEach((b) =>
-  b.addEventListener('click', () => {
-    filter = Number(b.dataset.rooms);
-    renderRows();
-    if (facade) facade.setFilter(filter);
+// ---------- Запуск ----------
+fillDateAndTimes();
+document.addEventListener('langchange', renderAll);
+fetch('/api/building')
+  .then((r) => {
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
   })
-);
-document.getElementById('startTour').addEventListener('click', () => {
-  import('./tour.js').then((m) => m.startTour({ level: 1 }));
-});
-document.addEventListener('langchange', () => { if (building) { renderFacts(); renderRows(); renderTools(); } });
-main();
+  .then((data) => {
+    building = data;
+    renderAll();
+  })
+  .catch((err) => {
+    console.error('Данные дома не загрузились:', err); // страница остаётся с фото; форма без списка квартир
+    $('visitFlat').add(new Option(t('visitFlatNone'), ''));
+  });

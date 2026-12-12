@@ -143,7 +143,7 @@ test('three.js: адрес в importmap страниц совпадает с у�
   const fs = require('node:fs');
   const path = require('node:path');
   const version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'three', 'package.json'), 'utf8')).version;
-  for (const page of ['index', 'floor', 'apartment', 'parking', 'planner']) {
+  for (const page of ['building', 'floor', 'apartment', 'parking', 'planner']) {
     const html = fs.readFileSync(path.join(__dirname, '..', 'public', page + '.html'), 'utf8');
     assert.ok(html.includes(`"/vendor/three-${version}/build/three.module.js"`), `${page}.html: importmap не на three ${version}`);
   }

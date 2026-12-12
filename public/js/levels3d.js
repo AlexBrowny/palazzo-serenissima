@@ -91,11 +91,11 @@ function plate(text) {
   g.fillStyle = '#07090c';
   g.fillRect(0, 0, 128, 64);
   g.fillStyle = '#ffffff';
-  g.font = '700 34px Unbounded, Manrope, "Segoe UI", sans-serif';
+  g.font = '800 34px "Libre Franklin", Manrope, "Segoe UI", sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 64, 30);
-  g.fillStyle = '#22d3ee';
+  g.fillStyle = '#dcbe84';
   g.fillRect(34, 52, 60, 4);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -173,7 +173,7 @@ function residential(n, ctx, level) {
   group.add(ceil);
   // голубые светодиодные линии в полу вдоль стен
   for (const y of [cy0 + 6, cy1 - 6]) {
-    const line = V.ledStrip((W - 60) * M, 'cyan', 0.006, 0.025);
+    const line = V.ledStrip((W - 60) * M, 'accent', 0.006, 0.025);
     line.position.set((W / 2) * M, 0.006, y * M);
     group.add(line);
   }
@@ -278,7 +278,7 @@ function lobby(n, ctx, level) {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, H, 28), colMat);
       col.position.set(x * M, H / 2, y * M);
       group.add(col);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 32), V.material('led:cyan'));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 32), V.material('led:accent'));
       ring.rotation.x = Math.PI / 2;
       ring.position.set(x * M, H - 0.25, y * M);
       group.add(ring);
@@ -292,7 +292,7 @@ function lobby(n, ctx, level) {
   dBody.position.y = 0.56;
   const dTop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.05, 1.1), fm('tile:quartz'));
   dTop.position.y = 1.085;
-  const dGlow = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.02, 0.8), V.material('led:cyan'));
+  const dGlow = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.02, 0.8), V.material('led:accent'));
   dGlow.position.y = 0.04;
   desk.add(dBody, dTop, dGlow);
   desk.position.set(3500 * M, 0, 330 * M);
@@ -306,10 +306,10 @@ function lobby(n, ctx, level) {
   sg.fillStyle = '#05070a';
   sg.fillRect(0, 0, 512, 128);
   sg.fillStyle = '#ffffff';
-  sg.font = '700 40px Unbounded, Manrope, "Segoe UI", sans-serif';
+  sg.font = '800 40px "Libre Franklin", Manrope, "Segoe UI", sans-serif';
   sg.textAlign = 'center';
   sg.fillText(String((building.name && building.name.ru) || 'Aurora Residence').toUpperCase(), 256, 66);
-  sg.fillStyle = '#22d3ee';
+  sg.fillStyle = '#dcbe84';
   sg.fillRect(176, 88, 160, 4);
   sg.fillStyle = '#9fb3c4';
   sg.font = '600 20px Manrope, "Segoe UI", sans-serif';
