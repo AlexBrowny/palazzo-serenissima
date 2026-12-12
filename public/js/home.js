@@ -20,9 +20,32 @@ window.addEventListener('scroll', syncHeader, { passive: true });
 window.addEventListener('resize', syncHeader);
 syncHeader();
 
+// ---------- Параллакс первого экрана: фото уходит медленнее страницы, текст бледнеет ----------
+const hero = $('hero');
+const heroMedia = $('heroMedia');
+const heroInner = hero.querySelector('.heroInner');
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+let parallaxQueued = false;
+function parallax() {
+  parallaxQueued = false;
+  const h = hero.offsetHeight;
+  const y = window.scrollY;
+  if (y > h) return; // первый экран ушёл
+  heroMedia.style.transform = `translate3d(0, ${Math.min(y * 0.25, h * 0.1).toFixed(1)}px, 0)`;
+  heroInner.style.opacity = String(Math.max(0, 1 - y / (h * 0.7)).toFixed(3));
+}
+if (!calm.matches) {
+  window.addEventListener('scroll', () => {
+    if (parallaxQueued) return;
+    parallaxQueued = true;
+    requestAnimationFrame(parallax);
+  }, { passive: true });
+}
+
 // ---------- Данные дома ----------
 const flatsOf = (rooms) => building.flats.filter((f) => f.rooms === rooms);
 
+let heroCounted = false; // цифры набегают один раз, при смене языка — сразу
 function renderHero() {
   const lang = window.UILang.get();
   $('heroLead').textContent = building.tagline[lang] || building.tagline.ru;
@@ -35,9 +58,13 @@ function renderHero() {
   ];
   $('heroFacts').innerHTML = facts.map(() => '<div><dt></dt><dd></dd></div>').join('');
   $('heroFacts').querySelectorAll('div').forEach((div, i) => {
-    div.querySelector('dt').textContent = facts[i][0];
+    const value = String(facts[i][0]);
+    if (heroCounted || !window.Motion) div.querySelector('dt').textContent = value;
+    else window.Motion.countUp(div.querySelector('dt'), value, { delay: 900 + i * 120 });
     div.querySelector('dd').textContent = facts[i][1];
   });
+  if (!heroCounted) setTimeout(() => $('heroFacts').classList.add('done'), 3200);
+  heroCounted = true;
 }
 
 function renderCards() {

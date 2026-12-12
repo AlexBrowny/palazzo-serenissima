@@ -17,6 +17,7 @@
   overflow: hidden;
   background: #121211;
 }
+.heroMedia { position: absolute; inset: -10% 0; } /* выше и ниже экрана запас под параллакс */
 .heroImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
 .heroShade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18, 18, 17, .55) 0%, rgba(18, 18, 17, .12) 34%, rgba(18, 18, 17, .5) 70%, rgba(18, 18, 17, .88) 100%); }
 .heroInner { position: relative; width: 100%; max-width: var(--page-w); margin: 0 auto; padding: 0 32px 40px; }

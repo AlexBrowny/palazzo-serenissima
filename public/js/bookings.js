@@ -8,6 +8,8 @@
   const empty = document.getElementById('bookingsEmpty');
   const state = document.getElementById('bookingsState');
 
+  const seen = new Set(); // номера заявок, которые уже показаны
+  let firstRender = true;
   let lastKey = null; // что нарисовано сейчас: таблица меняется, только если данные изменились
   let lastError = null; // 'offline' | 'forbidden' | null — для подписи состояния
   let timer = 0;
@@ -37,6 +39,8 @@
   function render(list) {
     const rows = list.map((b) => {
       const tr = document.createElement('tr');
+      if (!firstRender && !seen.has(b.booking_id)) tr.className = 'fresh'; // пришла новая заявка
+      seen.add(b.booking_id);
       tr.append(
         cell(formatCreated(b.created_at), 'num'),
         cell(b.name),
@@ -47,6 +51,7 @@
       return tr;
     });
     body.replaceChildren(...rows);
+    firstRender = false;
     wrap.hidden = list.length === 0;
     empty.hidden = list.length !== 0;
   }

@@ -1,0 +1,123 @@
+/* Движение: появление блоков, первый экран главной, переходы между страницами, отклики на наведение.
+   Сдержанно: 0,5–1,2 с, мягкие кривые, без прыжков. Всё внутри prefers-reduced-motion: no-preference,
+   а скрытое состояние (.rv) ставит js/motion.js, поэтому без скрипта и при «уменьшить движение» всё видно сразу. */
+
+html { scroll-padding-top: 84px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+
+  /* ---------- Переходы между страницами (Chrome и Edge; в других браузерах обычная смена страницы) ---------- */
+  @view-transition { navigation: auto; }
+  .top { view-transition-name: site-header; }
+  ::view-transition-old(root) { animation: vtOut .28s var(--ease-in-out) both; }
+  ::view-transition-new(root) { animation: vtIn .6s var(--ease-out) both; }
+  @keyframes vtOut { to { opacity: 0; transform: translateY(-10px); } }
+  @keyframes vtIn { from { opacity: 0; transform: translateY(18px); } }
+
+  /* ---------- Появление при прокрутке ---------- */
+  /* .rv.rv — выше по весу, чем собственные transition у карточек, кнопок и плиток: иначе они сбросят задержку и затухание */
+  .rv.rv {
+    transition: opacity 1s cubic-bezier(.25, .1, .25, 1), transform 1s var(--ease-out), clip-path 1.2s var(--ease-out);
+    transition-delay: var(--d, 0ms);
+  }
+  .rv:not(.in) { opacity: 0; transform: translateY(26px); }
+
+  /* линейка раздела вырастает слева направо */
+  .rv[data-reveal="line"]:not(.in) { opacity: 1; transform: none; }
+  .rule i { transform-origin: left center; transition: transform 1.3s var(--ease-out); }
+  .rule span { transition: opacity .9s var(--ease-out) .5s; }
+  .rule.rv:not(.in) i { transform: scaleX(0); }
+  .rule.rv:not(.in) span { opacity: 0; }
+
+  /* фото открывается шторкой, снимок оседает. Шторка — на самом изображении: обёртку с clip-path
+     IntersectionObserver считал бы невидимой, и фото никогда бы не открылось */
+  .rv[data-reveal="curtain"]:not(.in) { opacity: 1; transform: none; }
+  .rv[data-reveal="curtain"] img {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 1.3s var(--ease-out), transform 1.8s var(--ease-out);
+    transition-delay: var(--d, 0ms);
+  }
+  .rv[data-reveal="curtain"]:not(.in) img { clip-path: inset(0 0 100% 0); transform: scale(1.14); }
+  .rv[data-reveal="curtain"] .cap { transition: opacity .9s ease .6s; }
+  .rv[data-reveal="curtain"]:not(.in) .cap { opacity: 0; }
+  .flatCard .ph img { transition: transform 1.6s var(--ease-out); }
+  .flatCard.rv:not(.in) .ph img { transform: scale(1.12); }
+
+  /* ---------- Первый экран главной: один раз при загрузке ---------- */
+  .heroMedia { will-change: transform; }
+  .heroImg { animation: heroZoom 2.8s var(--ease-out) both; }
+  @keyframes heroZoom { from { transform: scale(1.1); } to { transform: scale(1); } }
+  .heroShade { animation: fadeIn 1.4s ease-out both; }
+  .heroInner .eyebrow { animation: riseIn 1s var(--ease-out) .35s both; }
+  .heroTitle .line { display: block; overflow: hidden; padding: .06em 0 .1em; margin: -.06em 0 -.1em; }
+  .heroTitle .line > span { display: block; animation: lineUp 1.2s var(--ease-out) both; }
+  .heroTitle .line:nth-child(1) > span { animation-delay: .5s; }
+  .heroTitle .line:nth-child(2) > span { animation-delay: .65s; }
+  .heroLead { animation: riseIn 1s var(--ease-out) 1s both; }
+  .heroActions { animation: riseIn 1s var(--ease-out) 1.15s both; }
+  .heroFacts div { animation: riseIn 1s var(--ease-out) both; animation-delay: calc(.7s + var(--i, 0) * .12s); }
+  .heroFacts div:nth-child(2) { --i: 1; }
+  .heroFacts div:nth-child(3) { --i: 2; }
+  .heroFacts div:nth-child(4) { --i: 3; }
+  .heroFacts.done div { animation: none; } /* при смене языка цифры не проигрываются заново */
+  @keyframes fadeIn { from { opacity: 0; } }
+  @keyframes riseIn { from { opacity: 0; transform: translateY(22px); } }
+  @keyframes lineUp { from { transform: translateY(105%); } }
+
+  /* ---------- Отклики на наведение ---------- */
+  /* пункты меню: подчёркивание вырастает слева */
+  .nav a {
+    background: linear-gradient(var(--accent), var(--accent)) left bottom / 0 2px no-repeat;
+    transition: color var(--dur-1), background-size .4s var(--ease-out);
+  }
+  .nav a:hover:not(.active) { background-size: 100% 2px; }
+  .top.overHero:not(.solid) .nav a { background-image: linear-gradient(var(--accent-fill), var(--accent-fill)); }
+
+  /* кнопки: заливка перетекает слева направо */
+  .btn { position: relative; overflow: hidden; isolation: isolate; transition: color .35s var(--ease-out), border-color .35s var(--ease-out); }
+  .btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--accent-fill);
+    transform: translateX(-101%);
+    transition: transform .5s var(--ease-out);
+  }
+  .btn:not(:disabled):hover::before { transform: none; }
+  .btn:not(.primary):not(.danger):not(:disabled):hover, .btn.onPhoto:hover { color: var(--accent-text); border-color: var(--accent-fill); background: transparent; }
+  .btn.primary { background: var(--accent-fill); }
+  .btn.primary::before { background: var(--accent-2); }
+  .btn.primary:hover { background: var(--accent-fill); border-color: var(--accent-2); }
+  .btn.danger::before { background: var(--danger-bg); }
+
+  /* иконки темы и дня/ночи */
+  .iconBtn { transition: background var(--dur-2), border-color var(--dur-2), color var(--dur-2); }
+  .iconBtn svg { transition: transform .6s var(--ease-out); }
+  .iconBtn:hover svg { transform: rotate(-24deg) scale(1.08); }
+
+  /* карточки квартир, плитки, этажи */
+  .flatCard { transition: transform .6s var(--ease-out); }
+  .flatCard:hover { transform: translateY(-6px); }
+  .flatCard .more::after { content: " →"; display: inline-block; transition: transform .4s var(--ease-out); }
+  .flatCard:hover .more::after { transform: translateX(6px); }
+  .tile .cap b { transition: transform .5s var(--ease-out); }
+  .tile:hover .cap b { transform: translateY(-4px); }
+  .tile .cap em::after { content: " →"; display: inline-block; transition: transform .4s var(--ease-out); }
+  .tile:hover .cap em::after { transform: translateX(5px); }
+  .tile::after { transition: opacity .5s var(--ease-out); }
+  .tile:hover::after { opacity: .85; }
+  .floorRows a { transition: background var(--dur-1), padding-left .35s var(--ease-out); }
+  .floorRows a:hover { padding-left: 18px; }
+  .floorPicker a { transition: border-color var(--dur-2), background var(--dur-2), color var(--dur-2), transform .35s var(--ease-out); }
+  .floorPicker a:hover { transform: translateY(-2px); }
+
+  /* поля форм */
+  input, select, textarea { transition: border-color .3s var(--ease-out), background .3s var(--ease-out), box-shadow .4s var(--ease-out); }
+  input:focus, select:focus, textarea:focus { box-shadow: 0 2px 0 -1px var(--accent); }
+
+  /* новая заявка на странице заявок: песочная подсветка гаснет */
+  .bookingsTable tr.fresh td { animation: freshRow 2.6s var(--ease-out) both; }
+  @keyframes freshRow { from { background: var(--accent-fill); color: var(--accent-text); } to { background: transparent; } }
+}

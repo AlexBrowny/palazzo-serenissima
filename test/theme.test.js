@@ -61,3 +61,30 @@ test('все страницы подключают тему в <head> до ст�
     assert.ok(head.includes('css/tokens.css'), `${page}: нет tokens.css`);
   }
 });
+
+test('все страницы подключают движение: motion.css после стилей, motion.js после nav.js', () => {
+  for (const page of ['index', 'building', 'floor', 'apartment', 'parking', 'planner', 'bookings']) {
+    const html = fs.readFileSync(path.join(pub, page + '.html'), 'utf8');
+    const iStyle = html.lastIndexOf('rel="stylesheet"');
+    assert.ok(html.indexOf('css/motion.css') > html.indexOf('href="style.css"'), `${page}: motion.css должен идти после style.css`);
+    assert.ok(html.indexOf('css/motion.css') >= iStyle - 'css/motion.css" rel="stylesheet" href="'.length, `${page}: motion.css должен быть последним из стилей`);
+    assert.ok(html.indexOf('js/motion.js') > html.indexOf('js/nav.js'), `${page}: motion.js должен идти после nav.js`);
+  }
+});
+
+test('движение не прячет контент без скрипта: скрытое состояние только у .rv и только при допустимом движении', () => {
+  const css = fs.readFileSync(path.join(pub, 'css', 'motion.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+  assert.ok(at >= 0, 'нет блока prefers-reduced-motion: no-preference');
+  const outside = css.slice(0, at);
+  assert.ok(!/opacity\s*:\s*0|\.rv|clip-path|animation/.test(outside), 'вне блока no-preference есть скрытие или анимации');
+  // у каждого правила, прячущего элемент (opacity: 0 / clip-path: inset), селектор — только .rv
+  const hidden = [...css.matchAll(/([^{}]+)\{[^{}]*(?:opacity\s*:\s*0\s*;|clip-path\s*:\s*inset\(0 0 100%)[^{}]*\}/g)].map((m) => m[1].trim());
+  for (const sel of hidden) {
+    if (/^(from|to|\d+%)$/.test(sel)) continue; // шаги @keyframes: анимация сама заканчивается видимым состоянием (fill-mode both)
+    assert.ok(/\.rv\b/.test(sel), `скрывающее правило не через .rv: ${sel}`);
+  }
+  const js = fs.readFileSync(path.join(pub, 'js', 'motion.js'), 'utf8');
+  assert.match(js, /prefers-reduced-motion: reduce/, 'motion.js должен учитывать «уменьшить движение»');
+  assert.match(js, /IntersectionObserver/);
+});

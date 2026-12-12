@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/motion.css">
 </head>
 <body class="homeBody">
   <header class="top" id="topbar"></header>
@@ -20,11 +21,13 @@
   <main class="home">
     <!-- Первый экран -->
     <section class="homeHero" id="hero">
-      <img class="heroImg" src="img/hero.jpg" alt="" width="2000" height="1125">
-      <div class="heroShade"></div>
+      <div class="heroMedia" id="heroMedia">
+        <img class="heroImg" src="img/hero.jpg" alt="" width="2000" height="1125">
+        <div class="heroShade"></div>
+      </div>
       <div class="heroInner">
         <p class="eyebrow" data-i18n="heroEyebrow">Жилой комплекс · Ташкент</p>
-        <h1 class="heroTitle">Aurora<br>Residence</h1>
+        <h1 class="heroTitle"><span class="line"><span>Aurora</span></span><span class="line"><span>Residence</span></span></h1>
         <p class="heroLead" id="heroLead"></p>
         <div class="heroActions">
           <a class="btn primary" href="/building.html" data-i18n="homeCtaHouse">Дом в 3D</a>
@@ -178,6 +181,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/quality-logic.js"></script>
   <script src="js/nav.js"></script>
+  <script src="js/motion.js"></script>
   <script src="js/rng.js"></script>
   <script src="js/geometry.js"></script>
   <script src="js/walk.js"></script>

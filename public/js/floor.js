@@ -13,6 +13,7 @@
   let data = null; // { floor, flats: [{ flat, layout }] }
   let filter = 0;
   const canvases = []; // { canvas, entry }
+  let revealed = false; // квартиры на плане появляются один раз
 
   function renderPicker() {
     const box = $('floorPicker');
@@ -83,6 +84,10 @@
       canvases.push({ canvas: link.querySelector('canvas'), entry, link });
     }
     applyFilter();
+    if (!revealed && window.Motion) {
+      revealed = true;
+      window.Motion.reveal(canvases.map((c) => c.link), { stagger: 70 });
+    }
   }
 
   function draw() {
