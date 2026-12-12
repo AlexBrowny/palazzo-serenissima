@@ -3,11 +3,10 @@
 const { z } = require('zod');
 const { calcMortgage } = require('./mortgage.js');
 
-// Рабочие часы показа: начало показа с 09:00 до 19:00 (19:00 уже нельзя)
-const WORK_START_HOUR = 9;
-const WORK_END_HOUR = 19;
-// Показы одной квартиры идут с промежутком не меньше 2 часов: 14:00 и 15:59 конфликтуют, 14:00 и 16:00 — нет
-const MIN_GAP_MINUTES = 120;
+const {
+  WORK_START_HOUR, WORK_END_HOUR, MAX_NAME_LENGTH, formatDateTime, formatTime, normalizePhone, parseDateTime,
+  validateBooking, findClash, buildRecord,
+} = require('./booking-rules.js');
 
 // ---------- Ответы ----------
 const ok = (data) => ({
@@ -22,31 +21,7 @@ const problem = (reason, details, action) => fail(problemText(reason, details, a
 // Конфликт времени обнаруживается внутри записи в хранилище; отличаем его от сбоя файла
 class BookingConflict extends Error {}
 
-const pad = (n) => String(n).padStart(2, '0');
-const formatDateTime = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const formatTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const view = (a) => ({ number: a.number, rooms: a.rooms, area: a.area, floor: a.floor, price: a.price, status: a.status });
-
-// ---------- Проверка телефона и даты ----------
-// Узбекский номер: +998 и 9 цифр; допускаются пробелы, скобки, дефисы, номер без кода страны
-function normalizePhone(raw) {
-  const digits = String(raw).replace(/[\s()\-+.]/g, '');
-  if (!/^\d+$/.test(digits)) return null;
-  const national = digits.length === 12 && digits.startsWith('998') ? digits.slice(3) : digits;
-  return /^\d{9}$/.test(national) ? `+998${national}` : null;
-}
-
-// 'YYYY-MM-DDTHH:MM' (можно пробел вместо T и секунды) в местном времени сервера. Возвращает
-// { date, text } с нормализованной строкой или null, если формат неверен или даты не существует.
-function parseDateTime(raw) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(String(raw).trim());
-  if (!m) return null;
-  const [year, month, day, hour, minute] = m.slice(1, 6).map(Number);
-  const date = new Date(year, month - 1, day, hour, minute);
-  const exists = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-    && date.getHours() === hour && date.getMinutes() === minute;
-  return exists ? { date, text: `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}` } : null;
-}
 
 // ---------- Входные схемы ----------
 const schemas = {
@@ -75,6 +50,28 @@ const schemas = {
 };
 
 // ---------- Обработчики ----------
+// Тексты для клиента по кодам проверки из booking-rules.js (формат «Причина: … Что делать: …»)
+function problemFor({ code, number }) {
+  switch (code) {
+    case 'bad_apartment_number':
+      return problem('неверный номер квартиры', 'Номер должен быть целым числом.', 'укажите номер квартиры, например 603');
+    case 'not_found':
+      return problem('квартира не найдена', `Квартиры ${number} нет в каталоге.`, 'проверьте номер или подберите квартиру через search_apartments');
+    case 'sold':
+      return problem('квартира продана', `Квартира ${number} уже продана, запись на показ невозможна.`, 'выберите другую квартиру в продаже (search_apartments)');
+    case 'bad_name':
+      return problem('не указано имя', `Имя клиента пустое или длиннее ${MAX_NAME_LENGTH} символов.`, `уточните у клиента имя (до ${MAX_NAME_LENGTH} символов)`);
+    case 'bad_phone':
+      return problem('неверный телефон', 'Номер не похож на узбекский: нужен код +998 и 9 цифр.', 'уточните номер у клиента, например +998 90 123-45-67');
+    case 'bad_datetime':
+      return problem('неверные дата или время', 'Нужен формат ГГГГ-ММ-ДДTЧЧ:ММ без часового пояса и существующая дата.', 'передайте дату и время, например 2026-12-15T14:00');
+    case 'past':
+      return problem('время в прошлом', 'Показ нельзя назначить на уже прошедшее время.', 'выберите дату и время в будущем');
+    default: // 'hours'
+      return problem('время вне часов показов', `Показы проводятся с ${WORK_START_HOUR}:00 до ${WORK_END_HOUR}:00.`, `выберите время начала с ${WORK_START_HOUR}:00 до ${WORK_END_HOUR - 1}:59`);
+  }
+}
+
 // deps: { catalog, bookings (хранилище), now: () => Date }
 function createHandlers({ catalog, bookings, now = () => new Date() }) {
   const find = (number) => catalog.find((a) => a.number === number);
@@ -107,68 +104,22 @@ function createHandlers({ catalog, bookings, now = () => new Date() }) {
     },
 
     async book_viewing({ name, phone, datetime, apartment_number }) {
-      // 1. Квартира: есть в каталоге и в продаже
-      if (!Number.isInteger(apartment_number)) {
-        return problem('неверный номер квартиры', 'Номер должен быть целым числом.', 'укажите номер квартиры, например 603');
-      }
-      const apartment = find(apartment_number);
-      if (!apartment) {
-        return problem('квартира не найдена', `Квартиры ${apartment_number} нет в каталоге.`, 'проверьте номер или подберите квартиру через search_apartments');
-      }
-      if (apartment.status !== 'for_sale') {
-        return problem('квартира продана', `Квартира ${apartment_number} уже продана, запись на показ невозможна.`, 'выберите другую квартиру в продаже (search_apartments)');
-      }
-      // 2. Данные клиента
-      const cleanName = typeof name === 'string' ? name.trim() : '';
-      if (!cleanName || cleanName.length > 100) {
-        return problem('не указано имя', 'Имя клиента пустое или длиннее 100 символов.', 'уточните у клиента имя (до 100 символов)');
-      }
-      const normalizedPhone = normalizePhone(phone);
-      if (!normalizedPhone) {
-        return problem('неверный телефон', 'Номер не похож на узбекский: нужен код +998 и 9 цифр.', 'уточните номер у клиента, например +998 90 123-45-67');
-      }
-      // 3. Дата и время
-      const when = parseDateTime(datetime);
-      if (!when) {
-        return problem('неверные дата или время', 'Нужен формат ГГГГ-ММ-ДДTЧЧ:ММ без часового пояса и существующая дата.', 'передайте дату и время, например 2026-12-15T14:00');
-      }
-      if (when.date <= now()) {
-        return problem('время в прошлом', 'Показ нельзя назначить на уже прошедшее время.', 'выберите дату и время в будущем');
-      }
-      const hour = when.date.getHours();
-      if (hour < WORK_START_HOUR || hour >= WORK_END_HOUR) {
-        return problem('время вне часов показов', `Показы проводятся с ${WORK_START_HOUR}:00 до ${WORK_END_HOUR}:00.`, `выберите время начала с ${WORK_START_HOUR}:00 до ${WORK_END_HOUR - 1}:59`);
-      }
+      // 1–3. Квартира в продаже, данные клиента, дата и время (правила общие с сайтом: booking-rules.js)
+      const checked = validateBooking({ name, phone, datetime, apartment_number }, { find, now });
+      if (!checked.ok) return problemFor(checked);
 
       // 4. Запись: свободно ли время (не ближе 2 часов к другим записям этой квартиры) и сохранение
-      const gapMs = MIN_GAP_MINUTES * 60 * 1000;
       try {
         const record = await bookings.add((list) => {
-          const clash = list.find((b) => {
-            if (b.apartment_number !== apartment_number) return false;
-            const other = parseDateTime(b.datetime);
-            return other !== null && Math.abs(other.date - when.date) < gapMs;
-          });
+          const clash = findClash(list, apartment_number, checked.value.when);
           if (clash) {
-            const taken = parseDateTime(clash.datetime).date;
-            const before = new Date(taken.getTime() - gapMs);
-            const after = new Date(taken.getTime() + gapMs);
             throw new BookingConflict(problemText(
               'время занято',
-              `На квартиру ${apartment_number} уже есть запись на ${formatDateTime(taken)} (${clash.booking_id}), а показы одной квартиры идут с промежутком не менее 2 часов.`,
-              `выберите время начала не позже ${formatTime(before)} или не раньше ${formatTime(after)} (показы ${WORK_START_HOUR}:00–${WORK_END_HOUR}:00) либо другой день`,
+              `На квартиру ${apartment_number} уже есть запись на ${formatDateTime(clash.taken)} (${clash.id}), а показы одной квартиры идут с промежутком не менее 2 часов.`,
+              `выберите время начала не позже ${formatTime(clash.before)} или не раньше ${formatTime(clash.after)} (показы ${WORK_START_HOUR}:00–${WORK_END_HOUR}:00) либо другой день`,
             ));
           }
-          const last = list.reduce((max, b) => Math.max(max, Number(String(b.booking_id).replace(/\D/g, '')) || 0), 0);
-          return {
-            booking_id: `BK-${String(last + 1).padStart(4, '0')}`,
-            status: 'new',
-            apartment_number,
-            name: cleanName,
-            phone: normalizedPhone,
-            datetime: when.text,
-            created_at: now().toISOString(),
-          };
+          return buildRecord(list, checked.value, now);
         });
         return ok(record);
       } catch (e) {

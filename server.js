@@ -5,6 +5,7 @@ const Building = require('./public/js/building.js');
 const Furnish = require('./public/js/furnish.js');
 const Sales = require('./sales.js');
 const Bookings = require('./bookings.js');
+const { createBookingStore } = require('./mcp-server/data.js');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -119,6 +120,30 @@ app.get('/api/parking', (req, res) => {
   res.json(parkingCache.get(variant));
 });
 
+// Запись на показ с формы на главной. Правила — общие с MCP-сервером (mcp-server/booking-rules.js).
+// Лимиты по адресу: не больше 5 записанных заявок и 60 попыток за 10 минут, чтобы форму нельзя было залить.
+const bookingStore = createBookingStore(BOOKINGS);
+const WINDOW_10_MIN = 10 * 60 * 1000;
+const savedLimit = Bookings.createLimiter({ max: 5, windowMs: WINDOW_10_MIN });
+const triesLimit = Bookings.createLimiter({ max: 60, windowMs: WINDOW_10_MIN });
+
+app.post('/api/bookings', express.json({ limit: '2kb' }), async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const who = req.socket.remoteAddress || 'unknown';
+  if (savedLimit.blocked(who) || triesLimit.blocked(who)) return res.status(429).json({ error: 'too_many' });
+  triesLimit.add(who);
+  const result = await Bookings.createBooking(bookingStore, req.body, {
+    find: (number) => saleByNumber.get(number),
+    now: () => new Date(),
+  });
+  if (!result.ok) {
+    const { ok, status, ...body } = result;
+    return res.status(status).json({ error: body.code, ...body });
+  }
+  savedLimit.add(who);
+  res.status(201).json(result.booking);
+});
+
 // Заявки на показ (имена и телефоны клиентов): только с этого компьютера, файл читается при каждом запросе
 app.get('/api/bookings', (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -131,6 +156,14 @@ app.get('/api/bookings', (req, res) => {
     console.error(`/api/bookings: ${e.message}`);
     res.status(500).json({ error: 'booking.json read error' });
   }
+});
+
+// Битый JSON или слишком большое тело заявки: ответ в JSON, как у остальных запросов API
+app.use((err, req, res, next) => {
+  if (err && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
+    return res.status(err.type === 'entity.too.large' ? 413 : 400).json({ error: 'bad_request' });
+  }
+  return next(err);
 });
 
 if (require.main === module) {

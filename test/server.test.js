@@ -176,7 +176,7 @@ test('/api/bookings: нет файла — заявок нет; с файлом 
 
 test('/api/bookings: чужой адрес получает 403 и не видит заявки', () => {
   // запрос с другого компьютера не воспроизвести на localhost: подставляем адрес сокета вручную
-  const route = app._router.stack.find((l) => l.route && l.route.path === '/api/bookings').route.stack[0].handle;
+  const route = app._router.stack.find((l) => l.route && l.route.path === '/api/bookings' && l.route.methods.get).route.stack[0].handle;
   const sent = {};
   const res = {
     headers: {},
@@ -196,4 +196,54 @@ test('/bookings.html отдаётся, со страницей связан ск
   assert.equal(res.status, 200);
   assert.match(await res.text(), /js\/bookings\.js/);
   assert.equal((await fetch(base + '/js/bookings.js')).status, 200);
+});
+
+// ---------- POST /api/bookings: запись на показ с сайта ----------
+const apartmentsFile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apartments.json'), 'utf8'));
+const FREE = apartmentsFile.find((a) => a.status === 'for_sale').number;
+const SOLD = apartmentsFile.find((a) => a.status === 'sold').number;
+// показ через три дня: всегда в будущем
+const day = new Date(Date.now() + 3 * 24 * 3600 * 1000);
+const at = (h) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}T${String(h).padStart(2, '0')}:00`;
+const post = async (body) => {
+  const res = await fetch(base + '/api/bookings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  return { status: res.status, body: await res.json() };
+};
+const lead = (patch = {}) => ({ name: 'Тест Тестов', phone: '+998 90 123-45-67', apartment_number: FREE, datetime: at(9), ...patch });
+
+test('POST /api/bookings: заявка записывается и видна в GET /api/bookings', async () => {
+  fs.rmSync(BOOKING_FILE, { force: true });
+  const { status, body } = await post(lead());
+  assert.equal(status, 201);
+  assert.deepEqual(body, { booking_id: 'BK-0001', apartment_number: FREE, datetime: at(9) });
+  const list = await (await fetch(base + '/api/bookings')).json();
+  assert.equal(list.bookings.length, 1);
+  assert.equal(list.bookings[0].name, 'Тест Тестов');
+  assert.equal(list.bookings[0].phone, '+998901234567');
+});
+
+test('POST /api/bookings: понятные коды ошибок', async () => {
+  assert.deepEqual((await post(lead({ apartment_number: SOLD }))).body.error, 'sold');
+  assert.equal((await post(lead({ apartment_number: 99999 }))).status, 404);
+  assert.equal((await post(lead({ phone: '1' }))).body.error, 'bad_phone');
+  assert.equal((await post(lead({ name: '' }))).body.error, 'bad_name');
+  assert.equal((await post(lead({ datetime: at(20) }))).body.error, 'hours');
+  assert.equal((await post(lead({ datetime: '2020-01-01T10:00' }))).body.error, 'past');
+  const busy = await post(lead({ datetime: at(10) }));
+  assert.equal(busy.status, 409);
+  assert.deepEqual([busy.body.error, busy.body.before, busy.body.after], ['busy', '07:00', '11:00']);
+  assert.equal(JSON.stringify(busy.body).includes('Тест'), false, 'чужие данные в ответ не попадают');
+});
+
+test('POST /api/bookings: битый JSON и слишком большое тело — JSON-ответ, не HTML', async () => {
+  assert.deepEqual(await post('{не json'), { status: 400, body: { error: 'bad_request' } });
+  assert.deepEqual(await post(JSON.stringify({ name: 'я'.repeat(5000) })), { status: 413, body: { error: 'bad_request' } });
+});
+
+test('POST /api/bookings: после пяти записанных заявок с одного адреса — 429', async () => {
+  for (const h of [11, 13, 15, 17]) assert.equal((await post(lead({ datetime: at(h) }))).status, 201, `час ${h}`);
+  const r = await post(lead({ datetime: at(9), apartment_number: FREE }));
+  assert.equal(r.status, 429);
+  assert.deepEqual(r.body, { error: 'too_many' });
+  fs.rmSync(BOOKING_FILE, { force: true });
 });
